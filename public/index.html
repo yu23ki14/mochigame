@@ -94,6 +94,7 @@ body:not(.duel) #quit,body.duel .num:not(#timeBox){display:none}
 #emo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:min(100%,340px);margin:0 auto 8px}#emo[hidden]{display:none}
 #emo button{min-height:44px;padding:0 4px;border:0;border-radius:22px;background:#f0dfc2;font-weight:700;font-size:15px;white-space:nowrap}#emo button[aria-pressed=true]{background:#ffd166}#emo button:disabled{opacity:.45;cursor:default}
 #emoIn{min-height:1.7em;margin:0 0 8px;font:400 19px/1.6 var(--pop)}#emoIn.pop{animation:pop .35s}@keyframes pop{0%{transform:scale(.5)}60%{transform:scale(1.18)}}
+#sponsor{display:block;width:fit-content;margin:8px auto -8px;padding:9px 12px;color:var(--red);font-size:13px;font-weight:700}
 #badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px;list-style:none;margin:0;padding:0;max-height:min(46vh,400px);overflow-y:auto}
 #badges li{display:grid;grid-template-columns:58px minmax(0,1fr);gap:8px;align-items:center;padding:6px;border-radius:16px;background:#f7ead0;font-size:12px;line-height:1.35}#badges li.got{background:#ffe3a3}
 #badges canvas,#toast canvas{width:58px;height:58px;display:block}#badges b{display:block;font:400 14px/1.3 var(--pop)}
@@ -145,7 +146,7 @@ body:not(.duel) #quit,body.duel .num:not(#timeBox){display:none}
         <li><canvas></canvas><span><b>取る！</b>1点</span></li>
         <li><canvas></canvas><span><b>チャンス！</b>3点</span></li>
         <li class="row"><b>同時に取ったら連打！</b>勝てば2倍</li>
-        <li class="row"><b>金の餅は20点！</b>1試合に1個だけ</li>
+        <li class="row"><b>金の餅は20点！</b>出たらすぐ取る</li>
       </ol>
       <button class="big" id="online" style="margin-top:12px" >だれかと対戦</button>
       <button class="sub" id="friend">友達と対戦</button>
@@ -180,6 +181,7 @@ body:not(.duel) #quit,body.duel .num:not(#timeBox){display:none}
     <ol id="badges"></ol>
     <p class="status" id="badgeNote"></p>
   </div>
+  <a id="sponsor" href="https://github.com/sponsors/yu23ki14" target="_blank" rel="noopener">面白かったら、スポンサーお願いします</a>
 </div></section>
 <div id="toast" role="status" hidden></div>
 
@@ -442,7 +444,7 @@ let sure=0;$('erase').onclick=async()=>{const b=$('erase');if(!sure){b.textConte
 /* ---- 対戦：餅4つを2人で取り合う。
    焼け方は種(seed)から両者が同じ計算をし、送るのは「どの餅を何ミリ秒で取ったか」だけ。
    早さは各自の端末で測って比べるので、通信の遅れは勝敗に響かない ---- */
-const VER=2; // 盤面や得点の計算を変えたら上げる。版の違う相手とは対戦しない
+const VER=3; // 盤面や得点の計算を変えたら上げる。版の違う相手とは対戦しない
 const LEAD=1500,PLAY=45000,END=LEAD+PLAY,GAP=280,HOLD=250,FLY=340,ICE_MS=1500,TIE=10,INTRO=700,MASH=3000,ENDING=1100,COL=['#8fc7ff','#ffd166'],RIM=['#2f6fb5','#d08a00'],KEYS=['qwas','iokl'],POS=['左上','右上','左下','右下'];
 let D=null,M={s:'idle'};
 const T=()=>performance.now(),self=()=>room?.peers().find(p=>p.sameTab),peer=id=>room?.peers().find(p=>p.peer===id),dz=p=>p?.presence?.duel||{};
@@ -450,17 +452,18 @@ const rng=a=>()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t
 function bake(seed,s,k){ // s番の網のk個目。後になるほど少し早く焼ける
   const r=rng(seed+s*7919+k*104729|0);r();const f=Math.max(.7,1-k*.04),ripe=(600+r()*1500)*f,top=ripe+(k&&r()<.18?0:450+r()*550),burst=top+650+r()*500,fe=r()<.5&&ripe>1150?300+r()*(ripe-1000):0;
   return{wait:r()*700,ripe,top,burst,fe,fa:.16+r()*.14}}
+const GOLD={wait:0,ripe:1,top:1200,burst:2000,fe:0,fa:0}; // ふくらんだまま出てきて、2秒で破裂する
 const goldOf=seed=>{const r=rng(seed^0x5bd1e995);r();return{s:Math.floor(r()*4),from:LEAD+10000+r()*22000}}; // 金の餅は1試合に1個。この網で、この時刻のあと最初に置かれる餅
 function replay(el){ // 取った記録と連打の記録から、いまの盤面と得点を組み立てる
   const score=[0,0],tops=[0,0],golds=[0,0],cell=[],pend=[],G1=goldOf(D.seed);
   for(let s=0;s<4;s++){let st=LEAD+bake(D.seed,s,0).wait,cur=null,last=null,gilt=false;
-    for(let k=0;k<99&&st<END;k++){const b=bake(D.seed,s,k),R=st+b.ripe,P=st+b.top,B=st+b.burst,gold=!gilt&&s===G1.s&&st>=G1.from,at={k,st,R,P,B,b,gold};if(gold)gilt=true;let by=-1,ms=B;
+    for(let k=0;k<99&&st<END;k++){const gold=!gilt&&s===G1.s&&st>=G1.from,b=gold?GOLD:bake(D.seed,s,k),R=st+b.ripe,P=st+b.top,B=st+b.burst,at={k,st,R,P,B,b,gold};if(gold)gilt=true;let by=-1,ms=B;
       const t=[0,1].map(i=>{const v=D.tk[i][s][k];return v!=null&&v>=st&&v<B&&v<=END?v:null});
       for(const i of[0,1])if(t[i]!=null&&t[i]<ms){by=i;ms=t[i]}
       if(ms>el||(by<0&&B>END)){cur=at;break}
       const kind=by<0?'burst':ms<P?'ok':'top',id=s+'_'+k,tie=t[0]!=null&&t[1]!=null&&Math.abs(t[0]-t[1])<=TIE;let w=by;
       if(tie){const a=D.mash[0][id],c=D.mash[1][id];if((a?.done&&c?.done)||D.closed[id])w=(a?.n||0)===(c?.n||0)?by:(a?.n||0)>(c?.n||0)?0:1;else{w=-2;pend.push({id,s,k,kind,ms,at,gold})}}
-      if(w>=0){score[w]+=(gold?20:kind==='top'?3:1)*(tie?2:1);if(gold)golds[w]++;if(kind==='top')tops[w]++}
+      if(w>=0){score[w]+=(gold?20:kind==='top'?3:1)*(tie?2:1);if(gold)golds[w]++;else if(kind==='top')tops[w]++}
       last={k,by,w,kind,ms,tie,at,gold};st=ms+GAP;if(st>el)break}
     cell.push({cur,last})}
   return{score,tops,golds,cell,pend:pend.sort((a,b)=>a.ms-b.ms||a.s-b.s)}}
@@ -522,7 +525,7 @@ function pick(x,y){ // 見えている餅を優先。手前（下の段）が上
 $('duelHits').addEventListener('pointerdown',e=>{if(D?.kind!=='online')return;e.preventDefault();if(D.cl)return mash(D.me);const s=pick(...spot(e));if(s>=0)grab(D.me,s)});
 addEventListener('keydown',e=>{if(!D||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.toLowerCase();if(D.cl&&D.kind==='online'&&k===' '){e.preventDefault();return mash(D.me)}for(const n of[0,1]){const s=KEYS[n].indexOf(k);if(k.length===1&&s>=0){if(D.kind==='local')grab(n,s);else grab(D.me,s)}}});
 function spriteOf(c,el){const{st,R,P,B,b}=c,t=el-st;let p=0;
-  if(el>=P)p=1+.3*(el-P)/(B-P);else if(el>=R)p=.4+.5*(el-R)/(P-R);else if(b.fe){const u=(t-b.fe)/520;if(u>0&&u<1)p=b.fa*Math.sin(u*Math.PI)}
+  if(el>=P)p=1+.3*(el-P)/(B-P);else if(el>=R)p=c.gold?.95:.4+.5*(el-R)/(P-R);else if(b.fe){const u=(t-b.fe)/520;if(u>0&&u<1)p=b.fa*Math.sin(u*Math.PI)}
   return{a:clamp(.3+t/b.ripe*.35,0,.8),b:.6,p,gold:c.gold,mood:el>=P?'panic':el>=R?'happy':'flat',id:c.k+.4,drop:clamp(1-t/180,0,1),scr:0,st:'burst'}}
 function tickDuel(){
   if(D?.ph!=='play')return;if(D.cl)clashTick();const el=clockOf(),v=D.v=replay(el);
