@@ -22,7 +22,7 @@ npx wrangler login
 npm run deploy
 ```
 
-公開先は https://mochigame.kawabeyuki23.workers.dev 。Claude Code のクラウド環境からは `npm run deploy:cloud`（理由は `scripts/deploy-cloud.mjs`）。
+公開先は https://mochi.en-que.com 。Claude Code のクラウド環境からは `npm run deploy:cloud`（理由は `scripts/deploy-cloud.mjs`）。
 
 ## ランキングの手入れ
 
