@@ -261,7 +261,7 @@ function step(dt){
 function bot(skill){G.slots.forEach((s,i)=>{if(!s){if(Math.random()<.03)tap(i)}else if(s.st!=='cook'){if(Math.random()<.06)tap(i)}else if(s.p>0){if(s.p>s.lim-R(.02,skill))tap(i)}else if(s.a>.66&&s.b<DONE)tap(i)})}
 $('redo').onclick=()=>{wake();if(G.mode==='play')start()};
 addEventListener('keydown',e=>{if(G.mode==='play'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&e.key.toLowerCase()==='r')start()});
-function start(){if(view&&view!=='find'){dropLink();showLink('')}stopWaiting();hush();document.body.classList.add('solo');G=fresh('play');parts=[];pops=[];fly=[];$('panel').hidden=true;document.body.classList.remove('idle');for(let i=0;i<6;i++)label(i);hits.children[0].focus({preventScroll:true})}
+function start(){if(view==='find')soloT||=T()+10000;else if(view){dropLink();showLink('')}stopWaiting();hush();document.body.classList.add('solo');G=fresh('play');parts=[];pops=[];fly=[];$('panel').hidden=true;document.body.classList.remove('idle');for(let i=0;i<6;i++)label(i);hits.children[0].focus({preventScroll:true})}
 function bank(full){ // 記録を残す。fullは60秒焼ききったとき。返すのはこれまでの自己ベスト
   const old=+load('mochi-best')||0,sum=(+load('mochi-total')||0)+G.ok;if(G.score>old)save('mochi-best',G.score);save('mochi-total',sum);
   earn('maru',sum>=100);earn('isobe',G.best>=10);earn('kinako',G.score>=6000);earn('ankoro',G.score>=9000);earn('sakura',G.run>=20);earn('yomogi',full&&!G.bad&&G.ok>=20);earn('mame',sum>=1000);return old}
@@ -689,7 +689,7 @@ const newCode=()=>[...crypto.getRandomValues(new Uint8Array(6))].map(b=>ALPHA[b%
 const viaWs=(k,m)=>{if(k.ws?.readyState===1)k.ws.send(JSON.stringify(m))},direct=k=>k.dc?.readyState==='open';
 const send=(k,m)=>direct(k)?k.dc.send(JSON.stringify(m)):viaWs(k,m);
 function dropPc(k){const{pc,dc}=k;k.pc=k.dc=null;try{dc?.close();pc?.close()}catch{}}
-function dropLink(){leaveLobby();const k=LK;LK=null;if(!k)return;clearTimeout(k.t);clearTimeout(k.wait);clearTimeout(k.away);viaWs(k,{t:'bye',s:k.sid});if(direct(k))try{k.dc.send(JSON.stringify({t:'bye',s:k.sid}))}catch{}
+function dropLink(){leaveLobby();clearTimeout(cpuT);const k=LK;LK=null;if(!k)return;clearTimeout(k.t);clearTimeout(k.wait);clearTimeout(k.away);viaWs(k,{t:'bye',s:k.sid});if(direct(k))try{k.dc.send(JSON.stringify({t:'bye',s:k.sid}))}catch{}
   k.ws?.close();setTimeout(()=>dropPc(k),200)}
 function lostLink(k,why='接続が切れました'){if(LK!==k)return;dropLink();if(!k.open)return k.random?find():linkFail('相手が抜けました。');room=null;
   if(D?.kind==='online'&&D.ph==='over'){M={s:'idle'};$('endStatus').textContent=why+'。';D.gone=true;D.code=k.code;$('again').disabled=true;$('next').className='big';for(const b of $('emo').children)b.disabled=true}
@@ -729,9 +729,40 @@ async function signal(k,m){if(!window.RTCPeerConnection)return;
 addEventListener('pagehide',()=>{if(LK?.open)lostLink(LK);else if(view){dropLink();showLink('')}});
 
 /* だれかと対戦：待合室で相手を待ち、番号をもらったら同じ部屋へ入る */
-let LB=null,lobbyT=0,avoidT=0,avoid='';
+let LB=null,cpuT=0,soloT=0,lobbyT=0,avoidT=0,avoid='';
 function leaveLobby(){clearTimeout(lobbyT);clearTimeout(avoidT);document.body.classList.remove('seeking');const w=LB;LB=null;if(w){clearInterval(w.beat);w.close()}}
-function find(){wake();dropLink();room=null;if(view!=='find')showLink('find');lobby()}
+function find(){wake();dropLink();room=null;if(view!=='find')showLink('find');lobby();soloT=0;cpuT=setTimeout(callCpu,5000)}
+/* 5秒待ってもだれも来なければ、コンピュータが相手をする。ひとりで焼きながら待つ人は、焼き始めて10秒たってから。
+   通信の相手と同じ形(room)でつなぐので、試合の側はどちらが相手でも変わらない */
+function callCpu(){if(view!=='find'||LK)return;if(document.hidden||(G.mode==='play'?T()<soloT:$('panel').hidden||$('v-duel').hidden)){cpuT=setTimeout(callCpu,300);return}cpu()}
+function cpu(){
+  dropLink();const k=LK={role:'host',code:'',random:true,open:true,mine:{},theirs:{v:VER,name:'',duel:{s:'ask',to:'a'}}},skill=R(.72,1.3),greed=R(.08,.35),rate=R(5,8),later=[];
+  let r=0,seed=0,tk,plan,mash,ice,free,over=0,emoN=0,heard=0,asked=false;
+  const on=(ms,f)=>later.push({t:T()+ms,f}),d=k.theirs.duel,say=i=>{k.theirs.emo={n:++emoN,k:i}},leave=()=>lostLink(k,'相手が抜けました');
+  room=k.R={peers:()=>[{peer:'a',kind:'viewer',sameTab:true,presence:k.mine},{peer:'b',kind:'viewer',sameTab:false,presence:k.theirs}],presence(p){k.mine={...k.mine,...p};
+    const m=k.mine.duel;if(m?.s==='play')d.s='play';
+    if(m?.g&&m.g.r>r){r=m.g.r;tk=[{},{},{},{}];plan={};mash={};ice=-1;free=0;over=0;asked=false;later.length=0;d.again=false}
+    if(over&&m?.again&&!asked){asked=true;later.length=0;Math.random()<.75?on(R(700,2400),()=>{d.again=true}):on(R(1200,3500),leave)}
+    const e=k.mine.emo;if(over&&e&&e.n>heard){heard=e.n;if(Math.random()<.6)on(R(1100,2600),()=>say([[1,0],[1,0],[0,1]][e.k][Math.random()<.7?0:1]))}}};
+  const think=(id,s,c)=>{ // その餅をいつ取るか。負の数は、待ちきれずのお手つき
+    if(c.gold)return c.st+Math.max(HOLD+40,R(450,850)*skill);
+    const early=c.b.fe?.13:.025;if(Math.random()<early)return-(c.st+(c.b.fe?c.b.fe+R(180,420):R(.55,.95)*c.b.ripe));
+    const slip=Math.random()<.14?R(500,1500):0; // たまに見落とす
+    return slip+(c.P-c.R>50&&Math.random()>greed?c.R+R(380,900)*skill:c.P+R(320,700)*skill)};
+  function play(){
+    if(D.cl){const u=T()-D.cl.t,id=D.cl.id;mash[id]={n:Math.floor(clamp((u-INTRO-150)/1000,0,MASH/1000)*rate),done:u>=INTRO+MASH};return}
+    const el=clockOf();d.tap.fin=el>=END;if(el>=END)return;
+    replay(el).cell.forEach(({cur},s)=>{if(!cur||el<cur.st)return;const id=s+'_'+cur.k,at=plan[id]??=think(id,s,cur),due=Math.abs(at);if(el<due||tk[s][cur.k]!=null)return;
+      if(el<ice||el<free){plan[id]=Math.max(ice,free)+R(60,260);return} // 手は1本
+      free=el+R(260,460)*skill;
+      if(at<0&&due<cur.R){ice=due+ICE_MS;plan[id]=Math.max(cur.R+R(300,700)*skill,ice+R(80,300))}else if(due<cur.R)plan[id]=cur.R+R(300,700)*skill;else tk[s][cur.k]=Math.round(due*10)/10})}
+  k.cpu=setInterval(()=>{if(LK!==k)return clearInterval(k.cpu);const n=T();for(const x of later.filter(x=>x.t<=n)){later.splice(later.indexOf(x),1);x.f();if(LK!==k)return}
+    if(D?.kind==='online'&&r&&D.r===r){d.tap??={};
+      if(D.ph==='play')play();
+      else if(D.ph==='over'&&!over){over=n;d.tap.fin=true;const v=D.v.score,w=v[1]-v[0];if(Math.random()<.4)on(R(1500,3800),()=>say(w>0?(Math.random()<.5?0:1):w<0?(Math.random()<.6?2:0):0));on(R(14000,30000),leave)}
+      Object.assign(d.tap,{r,ice,k:tk.flatMap((o,s)=>Object.entries(o).map(([i,ms])=>[s,+i,ms])),m:Object.entries(mash).map(([id,m])=>[...id.split('_').map(Number),m.n,m.done])})}
+    pump()},33);
+  tone(660,990,.2,'triangle',.2);speak('相手が見つかりました');showLink('');setM({s:'wait'});pump()}
 function lobby(){leaveLobby();document.body.classList.add('seeking');if(avoid)avoidT=setTimeout(()=>{avoid='';lobby()},3000); // 3秒待っても来なければ、同じ相手でもよいことにする
   const w=LB=new WebSocket(location.origin.replace(/^http/,'ws')+'/api/match?v='+VER+(avoid&&'&last='+avoid));
   w.beat=setInterval(()=>{if(w.readyState===1)w.send('ping')},10000);w.onopen=()=>{if(LB===w)linkNote('焼いている途中でも、相手が来たら対戦に切り替わります。')};
