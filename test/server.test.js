@@ -65,3 +65,12 @@ test('待合室: 2人ずつ組にし、抜けた人とは組まない', { timeou
   const c = open('/api/match'), d = open('/api/match'), [z] = await Promise.all([c.next(), d.next()]);
   assert.notEqual(z.code, x.code);
 });
+test('待合室: 他の人とやる、を選んだ同じ2人は組まない', { timeout: 20000 }, async () => {
+  const ready = c => new Promise(r => { c.ws.onopen = r; });
+  const a = open('/api/match?last=ABCDEF'); await ready(a);
+  const b = open('/api/match?last=ABCDEF'); await ready(b);
+  const c = open('/api/match'), [x, z] = await Promise.all([a.next(), c.next()]);
+  assert.equal(x.code, z.code);
+  const d = open('/api/match?last=GHJKLM'), [y, w] = await Promise.all([b.next(), d.next()]);
+  assert.equal(y.code, w.code);
+});
