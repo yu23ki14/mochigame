@@ -74,3 +74,11 @@ test('待合室: 他の人とやる、を選んだ同じ2人は組まない', { 
   const d = open('/api/match?last=GHJKLM'), [y, w] = await Promise.all([b.next(), d.next()]);
   assert.equal(y.code, w.code);
 });
+test('待合室: 画面の版が違う人とは組まない', { timeout: 20000 }, async () => {
+  const ready = c => new Promise(r => { c.ws.onopen = r; });
+  const a = open('/api/match?v=2'); await ready(a);
+  const old = open('/api/match'); await ready(old);
+  const b = open('/api/match?v=2'), [x, y] = await Promise.all([a.next(), b.next()]);
+  assert.equal(x.code, y.code);
+  old.ws.close();
+});

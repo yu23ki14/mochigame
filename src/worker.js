@@ -84,9 +84,10 @@ export class Lobby extends DurableObject {
   async fetch(req) {
     // last は直前の部屋の番号。「他の人とやる」を押した2人を、すぐまた組ませないために使う
     const last = new URL(req.url).searchParams.get('last')?.match(/^[A-HJ-NP-Z2-9]{6}$/)?.[0] || '';
-    const { 0: client, 1: server } = new WebSocketPair(), other = this.oldest(last);
+    const v = new URL(req.url).searchParams.get('v')?.slice(0, 8) || ''; // 画面の版。違う版どうしは盤面の計算が合わない
+    const { 0: client, 1: server } = new WebSocketPair(), other = this.oldest(last, v);
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ at: Date.now(), last });
+    server.serializeAttachment({ at: Date.now(), last, v });
     if (other) {
       const code = [...crypto.getRandomValues(new Uint8Array(6))].map(b => ALPHA[b % 32]).join('');
       for (const [ws, role] of [[other, 'host'], [server, 'guest']]) {
@@ -97,14 +98,14 @@ export class Lobby extends DurableObject {
     }
     return new Response(null, { status: 101, webSocket: client });
   }
-  oldest(last) { // いちばん長く待っている人。返事の途絶えた人は外す
+  oldest(last, v) { // いちばん長く待っている人。返事の途絶えた人は外す
     let best = null, since = Infinity;
     for (const ws of this.ctx.getWebSockets()) {
       const a = ws.deserializeAttachment();
       if (ws.readyState !== 1 || !a || a.gone) continue;
       const seen = Math.max(a.at, this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() || 0);
       if (Date.now() - seen > STALE) { ws.serializeAttachment({ gone: true }); ws.close(4000, 'stale'); }
-      else if (a.at < since && !(last && a.last === last)) { since = a.at; best = ws; }
+      else if (a.at < since && (a.v || '') === v && !(last && a.last === last)) { since = a.at; best = ws; }
     }
     return best;
   }
