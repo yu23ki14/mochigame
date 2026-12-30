@@ -101,6 +101,7 @@ body:not(.duel) #quit,body.duel .num:not(#timeBox){display:none}
 #emo button{min-height:44px;padding:0 4px;border:0;border-radius:22px;background:#f0dfc2;font-weight:700;font-size:15px;white-space:nowrap}#emo button[aria-pressed=true]{background:#ffd166}#emo button:disabled{opacity:.45;cursor:default}
 #emoIn{min-height:1.7em;margin:0 0 8px;font:400 19px/1.6 var(--pop)}#emoIn.pop{animation:pop .35s}@keyframes pop{0%{transform:scale(.5)}60%{transform:scale(1.18)}}
 #duelSteps{border:2px solid #e3cba0;border-radius:20px;padding:8px 6px 10px;gap:0 2px!important}#duelSteps li:not(.row) b{white-space:nowrap}@media(max-width:380px){#duelSteps li:not(.row) b{font-size:16px}}#duelSteps .row{padding:1px 6px;line-height:1.35}#duelSteps li:not(.row)+.row{margin-top:6px}
+.share{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:min(100%,340px);margin:0 auto 14px}.share[hidden]{display:none}.share a{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;border-radius:22px;color:#fff;font-size:15px;font-weight:700;text-decoration:none}.share .x{background:#0f1419}.share .fb{background:#0866ff}.share svg{width:19px;height:19px;fill:currentColor}
 #sponsor{display:block;width:fit-content;margin:8px auto -8px;padding:9px 12px;color:var(--red);font-size:16px;font-weight:700}
 #badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px;list-style:none;margin:0;padding:0;max-height:min(46vh,400px);overflow-y:auto}
 #badges li{display:grid;grid-template-columns:58px minmax(0,1fr);gap:8px;align-items:center;padding:6px;border-radius:16px;background:#f7ead0;font-size:12px;line-height:1.35}#badges li.got{background:#ffe3a3}
@@ -142,6 +143,7 @@ body:not(.duel) #quit,body.duel .num:not(#timeBox){display:none}
     </div>
     <div id="result" hidden aria-live="polite">
       <div id="line"></div><p id="rank"></p><div id="place"></div><div id="tally"></div>
+      <div class="share" role="group" aria-label="結果をシェア"><a class="x" target="_blank" rel="noopener" aria-label="Xでシェア"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.9 2h3.4l-7.4 8.500L23.600 22h-6.800l-5.300-7-6.100 7H2l7.900-9.100L1.600 2h7l4.800 6.400zm-1.200 18h1.900L7.600 3.900h-2z"/></svg>でシェア</a><a class="fb" target="_blank" rel="noopener" aria-label="Facebookでシェア"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.500 22v-8.200h2.800l.5-3.300h-3.300V8.400c0-.9.500-1.800 1.900-1.800h1.500V3.800S15.600 3.500 14.300 3.500c-2.700 0-4.400 1.600-4.400 4.600v2.400H7v3.300h2.900V22z"/></svg>でシェア</a></div>
       <form class="ask" id="nameNew" hidden><label for="nameNewIn">名前を入れると、ランキングに載ります</label><input id="nameNewIn" maxlength="12" autocomplete="nickname" enterkeyhint="done" required><button>載せる</button></form>
     </div>
     <button class="big" id="go">60秒、焼く</button>
@@ -172,6 +174,7 @@ body:not(.duel) #quit,body.duel .num:not(#timeBox){display:none}
       <p id="duelTitle"></p><p id="duelScore"></p>
       <div id="emo" role="group" aria-label="相手にひとこと送る"><button aria-pressed="false">ナイス！</button><button aria-pressed="false">ありがとう</button><button aria-pressed="false">くやしい</button></div>
       <p id="emoIn" aria-live="polite"></p>
+      <div class="share" role="group" aria-label="結果をシェア"><a class="x" target="_blank" rel="noopener" aria-label="Xでシェア"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.9 2h3.4l-7.4 8.500L23.600 22h-6.800l-5.300-7-6.100 7H2l7.900-9.100L1.600 2h7l4.800 6.400zm-1.200 18h1.900L7.600 3.900h-2z"/></svg>でシェア</a><a class="fb" target="_blank" rel="noopener" aria-label="Facebookでシェア"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.500 22v-8.200h2.800l.5-3.300h-3.300V8.400c0-.9.500-1.800 1.900-1.800h1.500V3.800S15.600 3.500 14.300 3.500c-2.700 0-4.400 1.600-4.400 4.600v2.400H7v3.300h2.900V22z"/></svg>でシェア</a></div>
       <button class="big" id="again">もう一戦</button>
       <button class="sub" id="next">他の人とやる</button>
       <button class="sub" id="leave">対戦をおわる</button>
@@ -262,6 +265,9 @@ function start(){if(view&&view!=='find'){dropLink();showLink('')}stopWaiting();h
 function bank(full){ // 記録を残す。fullは60秒焼ききったとき。返すのはこれまでの自己ベスト
   const old=+load('mochi-best')||0,sum=(+load('mochi-total')||0)+G.ok;if(G.score>old)save('mochi-best',G.score);save('mochi-total',sum);
   earn('maru',sum>=100);earn('isobe',G.best>=10);earn('kinako',G.score>=6000);earn('ankoro',G.score>=9000);earn('sakura',G.run>=20);earn('yomogi',full&&!G.bad&&G.ok>=20);earn('mame',sum>=1000);return old}
+function shareLinks(box,path,text){ // Facebookは本文を入れられないので、中身はリンク先の画像と題名で伝える
+  const url=location.origin+'/s/'+path,tag='ぷくっと七輪',q=o=>new URLSearchParams(o);
+  box.querySelector('.x').href='https://x.com/intent/post?'+q({text,url,hashtags:tag});box.querySelector('.fb').href='https://www.facebook.com/sharer/sharer.php?'+q({u:url,hashtag:'#'+tag})}
 function finish(){
   G.mode='end';document.body.classList.remove('solo');tone(520,260,.5,'triangle',.2);
   const old=bank(true),rec=G.score>old;
@@ -269,6 +275,7 @@ function finish(){
   $('line').textContent=G.score.toLocaleString()+'点'+(rec?'　自己ベスト更新':'　自己ベスト '+old.toLocaleString()+'点');
   $('rank').textContent=RANKS.filter(r=>G.score>=r[0]).pop()[1];
   $('tally').innerHTML=[['極上',G.best],['取れた餅',G.ok],['失敗',G.bad]].map(r=>`<span>${r[0]}<b>${r[1]}</b></span>`).join('');
+  shareLinks(document.querySelector('#result .share'),'solo-'+G.score,`60秒で餅を焼いて${G.score.toLocaleString()}点！ 称号は「${$('rank').textContent}」`);
   $('go').textContent='もう一回';
   submit(Math.max(G.score,old));
   setTimeout(()=>{if(G.mode!=='end')return;tab('solo');$('panel').hidden=false;document.body.classList.add('idle')},700)}
@@ -558,7 +565,7 @@ function finishDuel(){
   $('duelTitle').textContent=w<0?'引き分け':D.kind==='local'?who(w)+'の勝ち！':win?'勝ち！':'負け…';
   speak(w<0?'引き分け':D.kind==='local'?who(w)+'の勝ち！':win?'あなたの勝ち！':'残念、負け');
   const a=D.me,b=1-a;$('duelScore').textContent=`${who(a)} ${score[a]}点（極上${tops[a]}${golds[a]?'・金':''}）　${who(b)} ${score[b]}点（極上${tops[b]}${golds[b]?'・金':''}）`;
-  $('again').disabled=false;$('next').hidden=$('emo').hidden=$('emoIn').hidden=D.kind==='local';$('next').className='sub';for(const b of $('emo').children){b.disabled=false;b.setAttribute('aria-pressed',false)}showEmo();$('endStatus').textContent='';
+  $('again').disabled=false;const sh=document.querySelector('#duelEnd .share');sh.hidden=D.kind==='local';if(!sh.hidden)shareLinks(sh,w<0?'draw':win?'win':'lose',`餅の取り合い、${score[D.me]}対${score[1-D.me]}で${w<0?'引き分け！':win?'勝ち！':'負け…'}`);$('next').hidden=$('emo').hidden=$('emoIn').hidden=D.kind==='local';$('next').className='sub';for(const b of $('emo').children){b.disabled=false;b.setAttribute('aria-pressed',false)}showEmo();$('endStatus').textContent='';
   if(D.kind==='online'){const add=(k,v)=>{const n=(+load(k)||0)+v;save(k,n);return n};earn('ichigo',add('mochi-wins',w===D.me?1:0)>=10);earn('hishi',add('mochi-gold',golds[D.me])>=5)}
   $('duelIntro').hidden=true;$('duelEnd').hidden=false;$('duelHits').hidden=true;
   tab('duel');$('panel').hidden=false;document.body.classList.add('idle');win?tone(523,1046,.4,'triangle',.18):tone(400,200,.4,'triangle',.14)}

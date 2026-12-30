@@ -17,7 +17,7 @@ export * from '../../src/worker.js';
 const FILES = ${JSON.stringify(files)};
 export default { fetch(req, env, ctx) {
   const path = new URL(req.url).pathname, f = Object.hasOwn(FILES, path) && FILES[path];
-  if (!f) return path.startsWith('/api/') ? app.fetch(req, env, ctx) : new Response('Not Found', { status: 404 });
+  if (!f) return path.startsWith('/api/') || path.startsWith('/s/') ? app.fetch(req, env, ctx) : new Response('Not Found', { status: 404 });
   return new Response(Uint8Array.from(atob(f[1]), c => c.charCodeAt(0)), { headers: { 'content-type': f[0], 'cache-control': 'public, max-age=' + (path === '/' ? 0 : 3600) } });
 } };
 `);

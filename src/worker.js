@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { share } from './share.js';
 
 const MAX_SCORE = 45000; // 60秒で理論上届く点より少し上。明らかな偽の記録だけはじく
 const ROOM_TTL = 60 * 60 * 1000;
@@ -7,6 +8,7 @@ const json = (body, status = 200) => Response.json(body, { status, headers: { 'c
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), origin = req.headers.get('origin');
+    if (url.pathname.startsWith('/s/')) return share(url, MAX_SCORE);
     if (origin && origin !== url.origin) return json({ error: 'origin' }, 403);
 
     const room = url.pathname.match(/^\/api\/rooms\/([A-HJ-NP-Z2-9]{6})$/);

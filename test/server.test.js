@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { crc32, inflateSync } from 'node:zlib';
 
 const PORT = 8799, BASE = `http://127.0.0.1:${PORT}`, dir = mkdtempSync(join(tmpdir(), 'mochi-'));
 let srv;
@@ -81,4 +82,26 @@ test('待合室: 画面の版が違う人とは組まない', { timeout: 20000 }
   const b = open('/api/match?v=2'), [x, y] = await Promise.all([a.next(), b.next()]);
   assert.equal(x.code, y.code);
   old.ws.close();
+});
+function png(b) { // 壊れていないか（CRCとadler32）を確かめながら読む
+  const idat = []; let i = 8, size;
+  while (i < b.length) {
+    const n = b.readUInt32BE(i), t = b.toString('latin1', i + 4, i + 8), d = b.subarray(i + 8, i + 8 + n);
+    assert.equal(b.readUInt32BE(i + 8 + n), crc32(b.subarray(i + 4, i + 8 + n)), t);
+    if (t === 'IHDR') size = [d.readUInt32BE(0), d.readUInt32BE(4)]; if (t === 'IDAT') idat.push(d); i += n + 12;
+  }
+  return { size, px: inflateSync(Buffer.concat(idat)) };
+}
+test('シェア: 結果ごとの題名と画像を返し、変なURLはトップへ', async () => {
+  const get = p => fetch(BASE + p, { redirect: 'manual' });
+  for (const [p, title] of [['solo-6940', '6,940点・餅焼き名人'], ['solo-0', '0点・生焼け見習い'], ['solo-8500', '8,500点・餅の神'], ['win', 'オンライン対戦で勝ち！'], ['lose', '負け…'], ['draw', '引き分け']]) {
+    const h = await (await get('/s/' + p)).text();
+    assert.ok(h.includes('og:title" content="') && h.includes(title), p);
+    assert.ok(h.includes(`/s/${p}.png?v=`) && h.includes("location.replace('/')"));
+    const r = await get(`/s/${p}.png`); assert.equal(r.headers.get('content-type'), 'image/png');
+    const { size, px } = png(Buffer.from(await r.arrayBuffer())); assert.deepEqual(size, [1200, 630]); assert.equal(px.length, 1201 * 630);
+  }
+  for (const p of ['solo-123', 'solo-999990', 'solo-010', 'x', 'win.png/x']) {
+    const r = await get('/s/' + p); assert.equal(r.status, 302); assert.equal(new URL(r.headers.get('location')).pathname, '/');
+  }
 });
