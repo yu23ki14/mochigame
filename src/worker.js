@@ -34,25 +34,39 @@ const cleanName = v => typeof v === 'string'
   ? [...v.normalize('NFKC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, 12).join('') : '';
 
 async function scores(req, env) {
+  const board = env.RANKING.get(env.RANKING.idFromName('main'));
   if (req.method === 'GET') {
-    const { results } = await env.DB.prepare('SELECT id, name, best FROM scores ORDER BY best DESC, at LIMIT 100').all();
-    return json({ rows: results });
+    return json({ rows: await board.top() });
   }
   if (req.method !== 'PUT' && req.method !== 'DELETE') return json({ error: 'method' }, 405);
   if (await limited(req, env)) return json({ error: 'busy' }, 429);
   const id = await idOf(req);
   if (!id) return json({ error: 'token' }, 401);
   if (req.method === 'DELETE') {
-    await env.DB.prepare('DELETE FROM scores WHERE id = ?').bind(id).run();
+    await board.remove(id);
     return json({ id });
   }
   const body = await req.json().catch(() => null), name = cleanName(body?.name), best = body?.best;
   if (!name) return json({ error: 'name' }, 400);
   if (!Number.isInteger(best) || best <= 0 || best > MAX_SCORE || best % 10) return json({ error: 'score' }, 400);
-  await env.DB.prepare(`INSERT INTO scores (id, name, best, at) VALUES (?1, ?2, ?3, ?4)
-    ON CONFLICT (id) DO UPDATE SET name = ?2, at = CASE WHEN ?3 > best THEN ?4 ELSE at END, best = MAX(best, ?3)`)
-    .bind(id, name, best, Date.now()).run();
+  await board.record(id, name, best);
   return json({ id });
+}
+
+export class Ranking extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    // id は端末ごとの秘密トークンのハッシュ
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS scores (id TEXT PRIMARY KEY, name TEXT NOT NULL, best INTEGER NOT NULL, at INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS scores_best ON scores (best DESC, at)`);
+  }
+  top() { return this.sql.exec('SELECT id, name, best FROM scores ORDER BY best DESC, at LIMIT 100').toArray(); }
+  record(id, name, best) {
+    this.sql.exec(`INSERT INTO scores (id, name, best, at) VALUES (?1, ?2, ?3, ?4)
+      ON CONFLICT (id) DO UPDATE SET name = ?2, at = CASE WHEN ?3 > best THEN ?4 ELSE at END, best = MAX(best, ?3)`, id, name, best, Date.now());
+  }
+  remove(id) { this.sql.exec('DELETE FROM scores WHERE id = ?', id); }
 }
 
 /* ---- 対戦の部屋。2人の間でメッセージをそのまま渡すだけ。

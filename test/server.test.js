@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,7 +8,6 @@ import { join } from 'node:path';
 const PORT = 8799, BASE = `http://127.0.0.1:${PORT}`, dir = mkdtempSync(join(tmpdir(), 'mochi-'));
 let srv;
 before(async () => {
-  execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'DB', '--local', '--persist-to', dir]);
   srv = spawn('npx', ['wrangler', 'dev', '--port', PORT, '--persist-to', dir], { detached: true, stdio: 'ignore' });
   for (let i = 0; i < 60; i++) { try { if ((await fetch(BASE + '/api/scores')).ok) return; } catch {} await new Promise(r => setTimeout(r, 500)); }
   throw new Error('wrangler dev が起動しない');

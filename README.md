@@ -5,7 +5,7 @@
 - `public/` ゲーム本体（ビルドなし）
 - `src/worker.js` API
   - `/api/rooms/:code` 対戦の部屋（Durable Object）。WebRTCのシグナリングと、直接つながらない回線での中継
-  - `/api/scores` ランキング（D1）
+  - `/api/scores` ランキング（Durable ObjectのSQLite）
 
 ## 動かす
 
@@ -18,17 +18,12 @@ npm test        # サーバーのテスト
 ## デプロイ
 
 ```sh
-npx wrangler login   # ブラウザを開けない環境では CLOUDFLARE_API_TOKEN を使う
+npx wrangler login
 npm run deploy
 ```
 
-初回にD1が自動で作られ、`wrangler.jsonc` に `database_id` が書き込まれたらコミットする。
+公開先は https://mochigame.kawabeyuki23.workers.dev 。Claude Code のクラウド環境からは `npm run deploy:cloud`（理由は `scripts/deploy-cloud.mjs`）。
 
 ## ランキングの手入れ
 
-得点はブラウザの自己申告なので、偽の記録は完全には防げない。困った記録は手で消す。
-
-```sh
-npx wrangler d1 execute DB --remote --command "SELECT * FROM scores ORDER BY best DESC LIMIT 20"
-npx wrangler d1 execute DB --remote --command "DELETE FROM scores WHERE id = '...'"
-```
+得点はブラウザの自己申告なので、偽の記録は完全には防げない。困った記録は、Cloudflareのダッシュボードで `mochigame` の Durable Objects → `Ranking` → Data Studio を開き、名前 `main` の `scores` から消す。
