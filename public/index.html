@@ -651,7 +651,7 @@ let LB=null,lobbyT=0;
 function leaveLobby(){clearTimeout(lobbyT);const w=LB;LB=null;if(w){clearInterval(w.beat);w.close()}}
 function find(){wake();dropLink();room=null;showLink('find');lobby()}
 function lobby(){leaveLobby();const w=LB=new WebSocket(location.origin.replace(/^http/,'ws')+'/api/match');
-  w.beat=setInterval(()=>{if(w.readyState===1)w.send('ping')},10000);w.onopen=()=>{if(LB===w)linkNote('見つかると、すぐ始まります。直接つなぐため、相手にIPアドレスが伝わることがあります。')};
+  w.beat=setInterval(()=>{if(w.readyState===1)w.send('ping')},10000);w.onopen=()=>{if(LB===w)linkNote('見つかると、すぐ始まります。')};
   w.onmessage=e=>{if(LB!==w)return;let m;try{m=JSON.parse(e.data)}catch{return}if(m?.t==='match'&&codeIn(m.code)){linkNote('相手が見つかりました。');newLink(m.role==='host'?'host':'guest',m.code,true)}};
   w.onclose=()=>{clearInterval(w.beat);if(LB!==w)return;LB=null;linkNote('つなぎ直しています…');if(!document.hidden)lobbyT=setTimeout(lobby,2500)}}
 
@@ -663,7 +663,7 @@ function answer(code){wake();showLink('make');newLink('guest',code)}
 function linkFail(why){dropLink();showLink('fail');if(why)linkNote(why)}
 function showLink(v){view=v;const on=!!v,host=v==='host';$('linkView').hidden=!on;$('duelIntro').hidden=on||!$('duelEnd').hidden;if(!on)return;tab('duel');
   $('linkTitle').textContent=VIEW[v][0];$('copy').hidden=$('roomCode').hidden=!host;$('copy').textContent='招待リンクをコピー';$('roomCode').textContent=host?LK.code:'';$('joinForm').hidden=!host&&v!=='fail';$('accept').hidden=v!=='invited';$('retry').hidden=v!=='fail';
-  linkNote({host:'友達が開くと始まります。招待は1時間有効です。直接つなぐため、相手にIPアドレスが伝わることがあります。',invited:'直接つなぐため、相手にIPアドレスが伝わることがあります。',guest:'相手がゲームの画面に戻ると始まります。',fail:'通信を確かめて、もう一度試してください。'}[v]||'');
+  linkNote({host:'友達が開くと始まります。招待は1時間有効です。',guest:'相手がゲームの画面に戻ると始まります。',fail:'通信を確かめて、もう一度試してください。'}[v]||'');
   const q=$('qr');q.textContent='';q.hidden=!host;if(host)drawQR(q,LK.out);$('roomInput').value='';$('panel').scrollTop=0}
 function drawQR(box,text){const q=QR.encode(text),n=q.length,z=6,e=document.createElement('canvas');e.width=e.height=n*z;const g=e.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,e.width,e.height);g.fillStyle='#000';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q[y][x])g.fillRect(x*z,y*z,z,z);e.setAttribute('role','img');e.setAttribute('aria-label','招待リンクのQRコード');box.append(e)}
 $('accept').onclick=()=>answer(invited);$('retry').onclick=()=>invite();$('back').onclick=()=>{dropLink();showLink('');status()};
