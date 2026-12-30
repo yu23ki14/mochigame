@@ -4,6 +4,7 @@
 
 - `public/` ゲーム本体（ビルドなし）
 - `src/worker.js` API
+  - `/api/match` ランダムマッチの待合室（Durable Object）
   - `/api/rooms/:code` 対戦の部屋（Durable Object）。WebRTCのシグナリングと、直接つながらない回線での中継
   - `/api/scores` ランキング（Durable ObjectのSQLite）
 

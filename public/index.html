@@ -5,7 +5,12 @@
 <title>ぷくっと七輪</title>
 <meta property="og:title" content="ぷくっと七輪">
 <meta property="og:image" content="https://mochi.en-que.com/ogp.png">
-<meta name="robots" content="noindex">
+<meta name="description" content="七輪で餅を焼くブラウザゲーム。ふくらんだところを取って高得点。オンラインでだれかと、友達と、1台で2人でも対戦できます。">
+<link rel="canonical" href="https://mochi.en-que.com/">
+<meta property="og:description" content="ふくらんだら、取る。餅を焼いて競うブラウザゲーム。">
+<meta property="og:url" content="https://mochi.en-que.com/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Maru+Gothic:wght@500;700&display=swap">
 <style>
@@ -81,7 +86,7 @@ body:not(.duel) #quit,body.duel .num:not(#timeBox){display:none}
 .ask label{grid-column:1/-1;font-size:14px;text-align:center}
 .ask input{min-height:46px;padding:0 14px;border:2px solid #cdb48c;border-radius:14px;background:#fff;color:var(--ink);font-size:16px;font-weight:700;font-family:inherit;-webkit-user-select:text;user-select:text}
 .ask button{min-height:46px;padding:0 18px;border:0;border-radius:14px;background:var(--ink);color:var(--paper);font-weight:700}
-#roomInput{text-transform:uppercase;letter-spacing:.12em}
+#joinForm{margin:14px auto 0}#roomInput{text-transform:uppercase;letter-spacing:.12em}
 #panel{max-height:calc(100dvh - 130px);overflow-y:auto}
 @media(min-width:900px) and (min-aspect-ratio:5/4){#panel{max-height:none}#panel>div{width:100%}}
 #duelEnd{text-align:center}#duelTitle{font:400 clamp(28px,7vw,44px)/1.1 var(--pop);margin:2px 0 4px;color:var(--red)}#duelScore{margin:0 0 14px}
@@ -131,17 +136,17 @@ body:not(.duel) #quit,body.duel .num:not(#timeBox){display:none}
         <li><canvas></canvas><span><b>チャンス！</b>3点</span></li>
         <li class="row"><b>同時に取ったら連打！</b>勝てば2倍</li>
       </ol>
-      <button class="big" id="online" style="margin-top:12px" >招待して対戦</button>
-      <button class="sub" id="join" hidden>招待を受ける</button>
+      <button class="big" id="online" style="margin-top:12px" >だれかと対戦</button>
+      <button class="sub" id="friend">友達と対戦</button>
       <button class="sub" id="local">この1台で2人対戦</button>
       <p class="status" id="status" aria-live="polite"></p>
     </div>
     <div id="linkView" hidden>
       <p id="linkTitle"></p><div id="qr"></div>
       <p id="roomCode"></p>
-      <form class="ask" id="joinForm"><label for="roomInput">招待した人の画面に出ている6文字</label><input id="roomInput" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" required><button>参加</button></form>
       <button class="big" id="accept">参加する</button><button class="big" id="copy"></button><button class="big" id="retry">招待を作り直す</button>
       <p class="status" id="linkStatus" aria-live="polite"></p>
+      <form class="ask" id="joinForm"><label for="roomInput">友達のコードで参加する</label><input id="roomInput" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" required><button>参加</button></form>
       <button class="sub" id="back">もどる</button>
     </div>
     <div id="duelEnd" hidden>
@@ -225,7 +230,7 @@ function step(dt){
 function bot(skill){G.slots.forEach((s,i)=>{if(!s){if(Math.random()<.03)tap(i)}else if(s.st!=='cook'){if(Math.random()<.06)tap(i)}else if(s.p>0){if(s.p>s.lim-R(.02,skill))tap(i)}else if(s.a>.66&&s.b<DONE)tap(i)})}
 $('redo').onclick=()=>{wake();if(G.mode==='play')start()};
 addEventListener('keydown',e=>{if(G.mode==='play'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&e.key.toLowerCase()==='r')start()});
-function start(){if(LK&&!LK.open){dropLink();showLink('')}stopWaiting();hush();document.body.classList.add('solo');G=fresh('play');parts=[];pops=[];fly=[];$('panel').hidden=true;document.body.classList.remove('idle');for(let i=0;i<6;i++)label(i);hits.children[0].focus({preventScroll:true})}
+function start(){if(view){dropLink();showLink('')}stopWaiting();hush();document.body.classList.add('solo');G=fresh('play');parts=[];pops=[];fly=[];$('panel').hidden=true;document.body.classList.remove('idle');for(let i=0;i<6;i++)label(i);hits.children[0].focus({preventScroll:true})}
 function finish(){
   G.mode='end';document.body.classList.remove('solo');tone(520,260,.5,'triangle',.2);
   const old=+load('mochi-best')||0,rec=G.score>old;if(rec)save('mochi-best',G.score);
@@ -487,14 +492,14 @@ function finishDuel(){
   $('duelTitle').textContent=w<0?'引き分け':D.kind==='local'?who(w)+'の勝ち！':win?'勝ち！':'負け…';
   speak(w<0?'引き分け':D.kind==='local'?who(w)+'の勝ち！':win?'あなたの勝ち！':'残念、負け');
   const a=D.me,b=1-a;$('duelScore').textContent=`${who(a)} ${score[a]}点（極上${tops[a]}）　${who(b)} ${score[b]}点（極上${tops[b]}）`;
-  $('again').disabled=false;$('endStatus').textContent='';$('duelIntro').hidden=true;$('duelEnd').hidden=false;$('duelHits').hidden=true;
+  $('again').disabled=false;$('again').textContent='もう一回';$('endStatus').textContent='';$('duelIntro').hidden=true;$('duelEnd').hidden=false;$('duelHits').hidden=true;
   tab('duel');$('panel').hidden=false;document.body.classList.add('idle');win?tone(523,1046,.4,'triangle',.18):tone(400,200,.4,'triangle',.14)}
 function endDuel(msg){
-  M={s:'idle'};pub();D=null;$('duelHits').classList.remove('mash');$('timeBox').classList.remove('stop');G=fresh('demo');parts=[];pops=[];fly=[];document.body.classList.remove('duel');document.body.classList.add('idle');
+  M={s:'idle'};dropLink();room=null;D=null;$('duelHits').classList.remove('mash');$('timeBox').classList.remove('stop');G=fresh('demo');parts=[];pops=[];fly=[];document.body.classList.remove('duel');document.body.classList.add('idle');
   $('hits').hidden=false;$('duelHits').hidden=true;$('duelEnd').hidden=true;$('duelIntro').hidden=false;$('panel').hidden=false;tab('duel');note=msg||'';status()}
 $('quit').onclick=$('leave').onclick=()=>endDuel();
-$('local').onclick=()=>{wake();if(LK&&!LK.open)dropLink();stopWaiting();openDuel('local',0);begin(1,newSeed())};
-$('again').onclick=()=>{if(D.kind==='local')return begin(D.r+1,newSeed());M.again=true;$('again').disabled=true;$('endStatus').textContent='相手の返事を待っています…';pub();pump()};
+$('local').onclick=()=>{wake();if(view){dropLink();showLink('')}stopWaiting();openDuel('local',0);begin(1,newSeed())};
+$('again').onclick=()=>{if(D.gone){endDuel();return find()}if(D.kind==='local')return begin(D.r+1,newSeed());M.again=true;$('again').disabled=true;$('endStatus').textContent='相手の返事を待っています…';pub();pump()};
 
 /* 相手さがし。状態はすべて「いまの自分」として載せるので、取りこぼしても次で追いつく */
 let note='';
@@ -503,10 +508,9 @@ function pub(){if(!room)return;const d=M.s==='idle'?null:{s:M.s,to:M.to||null,ag
   room.presence({duel:d,name:myName})}
 function setM(m){M={...m,at:T()};note='';pub();status()}
 function stopWaiting(){if(M.s!=='idle'&&!D)setM({s:'idle'})}
-$('online').onclick=()=>{if(!room)return invite();wake();if(M.s==='idle'){setM({s:'wait'});pump()}else stopWaiting()};
+$('online').onclick=()=>find();$('friend').onclick=()=>invite();
 function status(){
-  const b=$('online');$('join').hidden=!!room;b.disabled=false;b.textContent=M.s!=='idle'?'待つのをやめる':room?'もう一度対戦':'招待して対戦';
-  const s=M.s!=='idle'?'相手が「もう一度対戦」を押すと始まります。':(note?note+'。':'')+(room?'相手とつながっています。':'離れた人とも対戦できます。');if($('status').textContent!==s)$('status').textContent=s}
+  $('online').disabled=false;const s=M.s!=='idle'?'つながりました。':note?note+'。':'相手が見つかると、すぐ始まります。';if($('status').textContent!==s)$('status').textContent=s}
 function pump(){
   if(!room)return;const me=self();if(!me)return status();const all=room.peers().filter(p=>!p.sameTab&&p.kind==='viewer');
   if(M.s==='wait'){
@@ -603,19 +607,22 @@ const newCode=()=>[...crypto.getRandomValues(new Uint8Array(6))].map(b=>ALPHA[b%
 const viaWs=(k,m)=>{if(k.ws?.readyState===1)k.ws.send(JSON.stringify(m))},direct=k=>k.dc?.readyState==='open';
 const send=(k,m)=>direct(k)?k.dc.send(JSON.stringify(m)):viaWs(k,m);
 function dropPc(k){const{pc,dc}=k;k.pc=k.dc=null;try{dc?.close();pc?.close()}catch{}}
-function dropLink(){const k=LK;LK=null;if(!k)return;clearTimeout(k.t);clearTimeout(k.away);viaWs(k,{t:'bye',s:k.sid});if(direct(k))try{k.dc.send(JSON.stringify({t:'bye',s:k.sid}))}catch{}
+function dropLink(){leaveLobby();const k=LK;LK=null;if(!k)return;clearTimeout(k.t);clearTimeout(k.wait);clearTimeout(k.away);viaWs(k,{t:'bye',s:k.sid});if(direct(k))try{k.dc.send(JSON.stringify({t:'bye',s:k.sid}))}catch{}
   k.ws?.close();setTimeout(()=>dropPc(k),200)}
-function lostLink(k,why='接続が切れました'){if(LK!==k)return;dropLink();if(!k.open)return linkFail('相手が抜けました。');room=null;if(D?.kind==='online')endDuel(why);else{M={s:'idle'};note=why;status()}}
-function newLink(role,code){dropLink();room=null;const k=LK={role,code,key:secret(12),sid:secret(4),n:0,got:0,peer:false,open:false,tries:0,mine:{},theirs:{}};dial(k);return k}
+function lostLink(k,why='接続が切れました'){if(LK!==k)return;dropLink();if(!k.open)return k.random?find():linkFail('相手が抜けました。');room=null;
+  if(D?.kind==='online'&&D.ph==='over'){M={s:'idle'};$('endStatus').textContent=why+'。';D.gone=k.random;$('again').disabled=!k.random;if(k.random)$('again').textContent='次の相手をさがす'}
+  else if(D?.kind==='online')endDuel(why);else{M={s:'idle'};note=why;status()}}
+function newLink(role,code,random=false){dropLink();room=null;const k=LK={role,code,random,key:secret(12),sid:secret(4),n:0,got:0,peer:false,open:false,tries:0,mine:{},theirs:{}};
+  if(random){k.wait=setTimeout(()=>{if(LK===k&&!k.open)find()},7000);if(role==='guest'){k.t=setTimeout(()=>dial(k),400);return k}}dial(k);return k}
 function dial(k){if(LK!==k)return;clearTimeout(k.t);
   const ws=k.ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/api/rooms/'+k.code+'?role='+k.role+'&key='+k.key);
-  ws.onopen=()=>{if(LK!==k||k.ws!==ws)return;k.tries=0;if(!k.open)showLink(k.role)};
+  ws.onopen=()=>{if(LK!==k||k.ws!==ws)return;k.tries=0;if(!k.open&&!k.random)showLink(k.role)};
   ws.onmessage=e=>{if(LK===k&&k.ws===ws)hear(k,e.data)};
-  ws.onclose=e=>{if(LK!==k||k.ws!==ws)return;k.peer=false;
+  ws.onclose=e=>{if(LK!==k||k.ws!==ws)return;k.peer=false;if(k.random&&!k.open){k.t=setTimeout(()=>dial(k),1000);return}
     if(e.code>=4400&&!k.open)return linkFail({4404:'招待が見つかりません。期限が切れたか、文字が違います。',4409:'この部屋にはもう2人います。'}[e.code]);
     if(!k.open&&++k.tries>5)return linkFail('サーバーにつながりません。');
     watch(k);k.t=setTimeout(()=>dial(k),Math.min(4000,400*2**k.tries))}}
-addEventListener('visibilitychange',()=>{const k=LK;if(!document.hidden&&k&&k.ws.readyState>1)dial(k)});
+addEventListener('visibilitychange',()=>{const k=LK;if(document.hidden)return;if(k?.ws?.readyState>1)dial(k);else if(view==='find'&&!k&&!LB)lobby()});
 function watch(k){ // 直接の道も中継もない時間が続いたら、切れたとみなす
   if(direct(k)||k.peer){clearTimeout(k.away);k.away=0}else if(k.open&&!k.away)k.away=setTimeout(()=>{k.away=0;if(!direct(k)&&!k.peer)lostLink(k)},AWAY)}
 function hear(k,data){let m;if(typeof data!=='string'||data.length>20000)return;try{m=JSON.parse(data)}catch{return}
@@ -627,7 +634,7 @@ function joined(k){
   if(k.open)return k.R.presence({});
   const a=k.role==='host'?'a':'b',b=a==='a'?'b':'a';
   room=k.R={peers:()=>[{peer:a,kind:'viewer',sameTab:true,presence:k.mine},{peer:b,kind:'viewer',sameTab:false,presence:k.theirs}],presence(p){k.mine={...k.mine,...p};send(k,{t:'d',s:k.sid,n:++k.n,v:k.mine})}};
-  k.open=true;showLink('');setM({s:'wait'});pump()}
+  k.open=true;clearTimeout(k.wait);showLink('');setM({s:'wait'});pump()}
 function peerConn(k){dropPc(k);const pc=k.pc=new RTCPeerConnection({iceServers:ICE});
   pc.onicecandidate=e=>{if(k.pc===pc&&e.candidate)viaWs(k,{t:'ice',c:e.candidate})};pc.ondatachannel=e=>channel(k,e.channel);return pc}
 function channel(k,dc){k.dc=dc;dc.onopen=()=>{if(LK===k&&k.dc===dc){watch(k);k.R?.presence({})}};dc.onmessage=e=>{if(LK===k)hear(k,e.data)};
@@ -637,20 +644,29 @@ async function signal(k,m){if(!window.RTCPeerConnection)return;
   if(m.t==='ice')return k.pc?.addIceCandidate(m.c);
   if(m.d?.type==='offer'&&k.role==='guest'){const pc=peerConn(k);await pc.setRemoteDescription(m.d);await pc.setLocalDescription();viaWs(k,{t:'sdp',d:pc.localDescription})}
   else if(m.d?.type==='answer'&&k.role==='host')await k.pc?.setRemoteDescription(m.d)}
-addEventListener('pagehide',()=>{if(LK)LK.open?lostLink(LK):(dropLink(),showLink(''))});
+addEventListener('pagehide',()=>{if(LK?.open)lostLink(LK);else if(view){dropLink();showLink('')}});
+
+/* だれかと対戦：待合室で相手を待ち、番号をもらったら同じ部屋へ入る */
+let LB=null,lobbyT=0;
+function leaveLobby(){clearTimeout(lobbyT);const w=LB;LB=null;if(w){clearInterval(w.beat);w.close()}}
+function find(){wake();dropLink();room=null;showLink('find');lobby()}
+function lobby(){leaveLobby();const w=LB=new WebSocket(location.origin.replace(/^http/,'ws')+'/api/match');
+  w.beat=setInterval(()=>{if(w.readyState===1)w.send('ping')},10000);w.onopen=()=>{if(LB===w)linkNote('見つかると、すぐ始まります。直接つなぐため、相手にIPアドレスが伝わることがあります。')};
+  w.onmessage=e=>{if(LB!==w)return;let m;try{m=JSON.parse(e.data)}catch{return}if(m?.t==='match'&&codeIn(m.code)){linkNote('相手が見つかりました。');newLink(m.role==='host'?'host':'guest',m.code,true)}};
+  w.onclose=()=>{clearInterval(w.beat);if(LB!==w)return;LB=null;linkNote('つなぎ直しています…');if(!document.hidden)lobbyT=setTimeout(lobby,2500)}}
 
 let view='',invited='';
-const VIEW={make:['準備しています…'],invited:['対戦に招待されました'],host:['相手に見せるか、送る'],join:['招待を受ける'],guest:['相手につないでいます…'],fail:['つながりませんでした']};
+const VIEW={make:['準備しています…'],invited:['対戦に招待されました'],host:['友達に見せるか、送る'],find:['相手をさがしています…'],guest:['相手につないでいます…'],fail:['つながりませんでした']};
 const linkNote=s=>$('linkStatus').textContent=s;
 function invite(){wake();showLink('make');const k=newLink('host',newCode());k.out=location.origin+location.pathname+'#r='+k.code}
 function answer(code){wake();showLink('make');newLink('guest',code)}
 function linkFail(why){dropLink();showLink('fail');if(why)linkNote(why)}
 function showLink(v){view=v;const on=!!v,host=v==='host';$('linkView').hidden=!on;$('duelIntro').hidden=on||!$('duelEnd').hidden;if(!on)return;tab('duel');
-  $('linkTitle').textContent=VIEW[v][0];$('copy').hidden=$('roomCode').hidden=!host;$('copy').textContent='招待リンクをコピー';$('roomCode').textContent=host?LK.code:'';$('joinForm').hidden=v!=='join';$('accept').hidden=v!=='invited';$('retry').hidden=v!=='fail';
-  linkNote({host:'相手が開くと始まります。招待は1時間有効です。直接つなぐため、相手にIPアドレスが伝わることがあります。',invited:'直接つなぐため、相手にIPアドレスが伝わることがあります。',guest:'相手がゲームの画面に戻ると始まります。',fail:'通信を確かめて、もう一度試してください。'}[v]||'');
-  const q=$('qr');q.textContent='';q.hidden=!host;if(host)drawQR(q,LK.out);if(v==='join')$('roomInput').value='';$('panel').scrollTop=0}
+  $('linkTitle').textContent=VIEW[v][0];$('copy').hidden=$('roomCode').hidden=!host;$('copy').textContent='招待リンクをコピー';$('roomCode').textContent=host?LK.code:'';$('joinForm').hidden=!host&&v!=='fail';$('accept').hidden=v!=='invited';$('retry').hidden=v!=='fail';
+  linkNote({host:'友達が開くと始まります。招待は1時間有効です。直接つなぐため、相手にIPアドレスが伝わることがあります。',invited:'直接つなぐため、相手にIPアドレスが伝わることがあります。',guest:'相手がゲームの画面に戻ると始まります。',fail:'通信を確かめて、もう一度試してください。'}[v]||'');
+  const q=$('qr');q.textContent='';q.hidden=!host;if(host)drawQR(q,LK.out);$('roomInput').value='';$('panel').scrollTop=0}
 function drawQR(box,text){const q=QR.encode(text),n=q.length,z=6,e=document.createElement('canvas');e.width=e.height=n*z;const g=e.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,e.width,e.height);g.fillStyle='#000';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q[y][x])g.fillRect(x*z,y*z,z,z);e.setAttribute('role','img');e.setAttribute('aria-label','招待リンクのQRコード');box.append(e)}
-$('join').onclick=()=>{wake();showLink('join')};$('accept').onclick=()=>answer(invited);$('retry').onclick=()=>invite();$('back').onclick=()=>{dropLink();showLink('');status()};
+$('accept').onclick=()=>answer(invited);$('retry').onclick=()=>invite();$('back').onclick=()=>{dropLink();showLink('');status()};
 $('joinForm').onsubmit=e=>{e.preventDefault();const c=codeIn($('roomInput').value.trim());c?answer(c):linkNote('6文字を確かめてください。')};
 $('copy').onclick=async()=>{const t='ぷくっと七輪で対戦しよう\n'+LK.out;let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();try{ok=document.execCommand('copy')}catch{}a.remove()}
   $('copy').textContent=ok?'コピーしました':'コピーできません。QRを使ってください'};

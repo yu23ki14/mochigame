@@ -34,8 +34,9 @@ test('ランキング: 不正な記録を断る', async () => {
   assert.equal((await api('PUT', tok('c'), { name: 'x', best: 100 }, { origin: 'https://evil.example' })).status, 403);
 });
 
-function join_(room, role, key) {
-  const ws = new WebSocket(`ws://127.0.0.1:${PORT}/api/rooms/${room}?role=${role}&key=${key.repeat(20)}`), q = [], w = [];
+const join_ = (room, role, key) => open(`/api/rooms/${room}?role=${role}&key=${key.repeat(20)}`);
+function open(path) {
+  const ws = new WebSocket(`ws://127.0.0.1:${PORT}${path}`), q = [], w = [];
   const put = v => w.length ? w.shift()(v) : q.push(v);
   ws.onmessage = e => put(JSON.parse(e.data)); ws.onclose = e => put({ closed: e.code });
   return { ws, next: () => q.length ? Promise.resolve(q.shift()) : new Promise(r => w.push(r)) };
@@ -53,4 +54,14 @@ test('部屋: 中継・満員・つなぎ直し・退出', { timeout: 20000 }, a
   h2.ws.send('{"t":"z"}'); assert.deepEqual(await g.next(), { t: 'z' });
   g.ws.close(); assert.deepEqual(await h2.next(), { t: 'peer', on: false });
   h2.ws.close();
+});
+test('待合室: 2人ずつ組にし、抜けた人とは組まない', { timeout: 20000 }, async () => {
+  const ready = c => new Promise(r => { c.ws.onopen = r; });
+  const gone = open('/api/match'); await ready(gone); gone.ws.close(); await gone.next();
+  const a = open('/api/match'); await ready(a);
+  const b = open('/api/match'), [x, y] = await Promise.all([a.next(), b.next()]);
+  assert.deepEqual([x.t, x.role, y.role], ['match', 'host', 'guest']);
+  assert.equal(x.code, y.code); assert.match(x.code, /^[A-HJ-NP-Z2-9]{6}$/);
+  const c = open('/api/match'), d = open('/api/match'), [z] = await Promise.all([c.next(), d.next()]);
+  assert.notEqual(z.code, x.code);
 });

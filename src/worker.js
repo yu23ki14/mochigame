@@ -15,6 +15,11 @@ export default {
       if (await limited(req, env)) return json({ error: 'busy' }, 429);
       return env.ROOM.get(env.ROOM.idFromName(room[1])).fetch(req);
     }
+    if (url.pathname === '/api/match') {
+      if (req.headers.get('upgrade') !== 'websocket') return json({ error: 'websocket' }, 426);
+      if (await limited(req, env)) return json({ error: 'busy' }, 429);
+      return env.LOBBY.get(env.LOBBY.idFromName('main')).fetch(req);
+    }
     if (url.pathname === '/api/scores') return scores(req, env);
     return json({ error: 'not_found' }, 404);
   },
@@ -67,6 +72,42 @@ export class Ranking extends DurableObject {
       ON CONFLICT (id) DO UPDATE SET name = ?2, at = CASE WHEN ?3 > best THEN ?4 ELSE at END, best = MAX(best, ?3)`, id, name, best, Date.now());
   }
   remove(id) { this.sql.exec('DELETE FROM scores WHERE id = ?', id); }
+}
+
+/* ---- ランダムマッチの待合室。2人そろったら同じ部屋の番号を渡して送り出す ---- */
+const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', STALE = 25000; // 画面側は10秒ごとに ping を送る
+export class Lobby extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+  }
+  async fetch() {
+    const { 0: client, 1: server } = new WebSocketPair(), other = this.oldest();
+    this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ at: Date.now() });
+    if (other) {
+      const code = [...crypto.getRandomValues(new Uint8Array(6))].map(b => ALPHA[b % 32]).join('');
+      for (const [ws, role] of [[other, 'host'], [server, 'guest']]) {
+        ws.serializeAttachment({ gone: true });
+        ws.send(JSON.stringify({ t: 'match', code, role }));
+        ws.close(1000);
+      }
+    }
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  oldest() { // いちばん長く待っている人。返事の途絶えた人は外す
+    let best = null, since = Infinity;
+    for (const ws of this.ctx.getWebSockets()) {
+      const a = ws.deserializeAttachment();
+      if (ws.readyState !== 1 || !a || a.gone) continue;
+      const seen = Math.max(a.at, this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() || 0);
+      if (Date.now() - seen > STALE) { ws.serializeAttachment({ gone: true }); ws.close(4000, 'stale'); }
+      else if (a.at < since) { since = a.at; best = ws; }
+    }
+    return best;
+  }
+  webSocketMessage() {}
+  webSocketClose(ws) { ws.serializeAttachment({ gone: true }); try { ws.close(1000); } catch {} }
 }
 
 /* ---- 対戦の部屋。2人の間でメッセージをそのまま渡すだけ。
