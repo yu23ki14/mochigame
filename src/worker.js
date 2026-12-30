@@ -1,0 +1,115 @@
+import { DurableObject } from 'cloudflare:workers';
+
+const MAX_SCORE = 45000; // 60秒で理論上届く点より少し上。明らかな偽の記録だけはじく
+const ROOM_TTL = 60 * 60 * 1000;
+const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url), origin = req.headers.get('origin');
+    if (origin && origin !== url.origin) return json({ error: 'origin' }, 403);
+
+    const room = url.pathname.match(/^\/api\/rooms\/([A-HJ-NP-Z2-9]{6})$/);
+    if (room) {
+      if (req.headers.get('upgrade') !== 'websocket') return json({ error: 'websocket' }, 426);
+      if (await limited(req, env)) return json({ error: 'busy' }, 429);
+      return env.ROOM.get(env.ROOM.idFromName(room[1])).fetch(req);
+    }
+    if (url.pathname === '/api/scores') return scores(req, env);
+    return json({ error: 'not_found' }, 404);
+  },
+};
+
+const limited = async (req, env) =>
+  !(await env.LIMIT.limit({ key: req.headers.get('cf-connecting-ip') || 'local' })).success;
+
+/* ---- ランキング ---- */
+async function idOf(req) {
+  const token = (req.headers.get('authorization') || '').match(/^Bearer ([\w-]{32,64})$/)?.[1];
+  if (!token) return null;
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)));
+  return [...h.slice(0, 16)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+const cleanName = v => typeof v === 'string'
+  ? [...v.normalize('NFKC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, 12).join('') : '';
+
+async function scores(req, env) {
+  if (req.method === 'GET') {
+    const { results } = await env.DB.prepare('SELECT id, name, best FROM scores ORDER BY best DESC, at LIMIT 100').all();
+    return json({ rows: results });
+  }
+  if (req.method !== 'PUT' && req.method !== 'DELETE') return json({ error: 'method' }, 405);
+  if (await limited(req, env)) return json({ error: 'busy' }, 429);
+  const id = await idOf(req);
+  if (!id) return json({ error: 'token' }, 401);
+  if (req.method === 'DELETE') {
+    await env.DB.prepare('DELETE FROM scores WHERE id = ?').bind(id).run();
+    return json({ id });
+  }
+  const body = await req.json().catch(() => null), name = cleanName(body?.name), best = body?.best;
+  if (!name) return json({ error: 'name' }, 400);
+  if (!Number.isInteger(best) || best <= 0 || best > MAX_SCORE || best % 10) return json({ error: 'score' }, 400);
+  await env.DB.prepare(`INSERT INTO scores (id, name, best, at) VALUES (?1, ?2, ?3, ?4)
+    ON CONFLICT (id) DO UPDATE SET name = ?2, at = CASE WHEN ?3 > best THEN ?4 ELSE at END, best = MAX(best, ?3)`)
+    .bind(id, name, best, Date.now()).run();
+  return json({ id });
+}
+
+/* ---- 対戦の部屋。2人の間でメッセージをそのまま渡すだけ。
+   WebRTCのシグナリングと、直接つながるまで（つながらないとき）の試合データの中継を兼ねる ---- */
+export class Room extends DurableObject {
+  async fetch(req) {
+    const q = new URL(req.url).searchParams, role = q.get('role') === 'host' ? 'host' : 'guest', key = q.get('key') || '';
+    const { 0: client, 1: server } = new WebSocketPair();
+    const refuse = (code, why) => { server.accept(); server.close(code, why); return new Response(null, { status: 101, webSocket: client }); };
+    if (!/^[\w-]{16,64}$/.test(key)) return refuse(4400, 'key');
+
+    const owner = await this.ctx.storage.get('host');
+    if (role === 'host') {
+      if (owner && owner !== key) return refuse(4409, 'taken');
+      if (!owner) { await this.ctx.storage.put('host', key); await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL); }
+    } else if (!owner) return refuse(4404, 'no room');
+
+    // 同じ人のつなぎ直しは古いほうを置き換える。別の人が入っていれば満員
+    const old = this.live(role);
+    if (old.some(ws => ws.deserializeAttachment().key !== key)) return refuse(4409, 'full');
+    for (const ws of old) { ws.serializeAttachment({ role, key, gone: true }); ws.close(4000, 'replaced'); }
+
+    this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ role, key });
+    this.tellPeers();
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  live(role) {
+    return this.ctx.getWebSockets().filter(ws => {
+      const a = ws.deserializeAttachment();
+      return ws.readyState === 1 && a && !a.gone && (!role || a.role === role);
+    });
+  }
+  tellPeers() {
+    for (const ws of this.live()) {
+      const other = ws.deserializeAttachment().role === 'host' ? 'guest' : 'host';
+      ws.send(JSON.stringify({ t: 'peer', on: this.live(other).length > 0 }));
+    }
+  }
+  webSocketMessage(ws, msg) {
+    if (typeof msg !== 'string' || msg.length > 20000) return ws.close(1009, 'too big');
+    const a = ws.deserializeAttachment();
+    if (a.gone) return;
+    for (const o of this.live(a.role === 'host' ? 'guest' : 'host')) o.send(msg);
+  }
+  webSocketClose(ws) { this.leave(ws); }
+  webSocketError(ws) { this.leave(ws); }
+  leave(ws) {
+    const a = ws.deserializeAttachment();
+    if (a.gone) return;
+    ws.serializeAttachment({ ...a, gone: true });
+    try { ws.close(1000); } catch {}
+    this.tellPeers();
+  }
+  async alarm() { // 使われている間は延長し、空になったら片付ける
+    if (this.live().length === 2) return this.ctx.storage.setAlarm(Date.now() + ROOM_TTL);
+    for (const ws of this.live()) ws.close(4404, 'expired');
+    await this.ctx.storage.deleteAll();
+  }
+}
