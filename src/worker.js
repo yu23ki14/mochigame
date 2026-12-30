@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { share } from './share.js';
 
-const MAX_SCORE = 45000; // 60秒で理論上届く点より少し上。明らかな偽の記録だけはじく
+const MAX_SCORE = 90000; // 60秒で理論上届く点より少し上。明らかな偽の記録だけはじく
 const ROOM_TTL = 60 * 60 * 1000;
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
