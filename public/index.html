@@ -244,7 +244,7 @@ function fever(more){
   [0,4,7,12,16,19,24].forEach((a,k)=>tone(392*2**(a/12),396*2**(a/12),.22,'square',.07,k*.07));hiss(.5,.14)}
 /* ドパモード */
 /* 爆弾餅：ドパモード中、餅を置くとたまに出る。押すとドパモードが終わる。放っておけば消える。
-   連打の勢いだけで爆発しないよう、出てすぐ(SAFE秒)は押しても何も起きない。長く続くほど出やすいが、同時に出るのは1つだけで、消えてから3〜5秒は次が出ない */
+   連打の勢いだけで爆発しないよう、出てすぐ(SAFE秒)は押しても何も起きない。長く続くほど出やすいが、同時に出るのは1つだけで、消えてから3秒は次が出ない */
 const SAFE=.7,FUSE=2.2,bombRate=()=>G.lull>0||G.slots.some(s=>s?.bomb)||G.ext<4?0:Math.min(.3,.06+.01*G.ext+.03*(G.dopas-1));
 const bomb=()=>({st:'cook',bomb:true,age:0,a:1,b:1,p:.01,lim:9,flip:0,drop:1,id:Math.random(),mood:'angry',hue:['#16161a','#1d1d22','#4a4a52','#17171b','#000000','#ffffff']});
 function boom(i){
@@ -294,7 +294,7 @@ function step(dt){
     if(!s)return;
     s.flip=Math.max(0,s.flip-dt/.26);s.drop=Math.max(0,s.drop-dt/.16);
     if(s.st!=='cook')return;
-    if(s.bomb){s.age+=dt;s.p=BEST*Math.min(1,s.age/.2,Math.max(.01,(FUSE+.3-s.age)/.3));if(s.age>=FUSE+.3){G.slots[i]=null;G.lull=R(3,5);puffOf(i,6,'#5a463c');label(i)}return}
+    if(s.bomb){s.age+=dt;s.p=BEST*Math.min(1,s.age/.2,Math.max(.01,(FUSE+.3-s.age)/.3));if(s.age>=FUSE+.3){G.slots[i]=null;G.lull=3;puffOf(i,6,'#5a463c');label(i)}return}
     if(G.dopa){if((s.wait-=dt)<=0)s.p=Math.min(BEST,s.p+dt*7);return}
     const r=G.heat[i]*ramp,was=s.a,w=s.p;s.a+=BROWN*r*dt;
     if(was<DONE&&s.a>=DONE)tone(980,1000,.05,'sine',.05);
