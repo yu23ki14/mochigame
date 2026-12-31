@@ -59,16 +59,25 @@ async function scores(req, env) {
   return json({ id });
 }
 
+// 一桁けずる記録(id)。一度だけ効く。本人のブラウザに残った元の点数(old)が送り直されても、けずった後の点数として扱う
+const CUT = ['3354ba839f7ea1e397b6362e0a391189', '806df7751f32f33742ce58b185a2cee4'];
 export class Ranking extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
     // id は端末ごとの秘密トークンのハッシュ
     this.sql.exec(`CREATE TABLE IF NOT EXISTS scores (id TEXT PRIMARY KEY, name TEXT NOT NULL, best INTEGER NOT NULL, at INTEGER NOT NULL);
-      CREATE INDEX IF NOT EXISTS scores_best ON scores (best DESC, at)`);
+      CREATE INDEX IF NOT EXISTS scores_best ON scores (best DESC, at);
+      CREATE TABLE IF NOT EXISTS cuts (id TEXT PRIMARY KEY, old INTEGER NOT NULL, best INTEGER NOT NULL)`);
+    for (const id of CUT) ctx.storage.transactionSync(() => {
+      if (this.sql.exec('SELECT 1 FROM cuts WHERE id = ?', id).toArray().length) return;
+      this.sql.exec('INSERT INTO cuts SELECT id, best, best / 100 * 10 FROM scores WHERE id = ?', id);
+      this.sql.exec('UPDATE scores SET best = best / 100 * 10 WHERE id = ?', id);
+    });
   }
   top() { return this.sql.exec('SELECT id, name, best FROM scores ORDER BY best DESC, at LIMIT 100').toArray(); }
   record(id, name, best) {
+    best = this.sql.exec('SELECT best FROM cuts WHERE id = ? AND old = ?', id, best).toArray()[0]?.best ?? best;
     this.sql.exec(`INSERT INTO scores (id, name, best, at) VALUES (?1, ?2, ?3, ?4)
       ON CONFLICT (id) DO UPDATE SET name = ?2, at = CASE WHEN ?3 > best THEN ?4 ELSE at END, best = MAX(best, ?3)`, id, name, best, Date.now());
   }

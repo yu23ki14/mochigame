@@ -322,7 +322,7 @@ function finish(){
   $('tally').innerHTML=[['極上',G.best],['連続',G.run],['確変',G.fevers],['ドパ',G.dopas]].map(r=>`<span>${r[0]}<b>${r[1]}</b></span>`).join('');
   shareLinks(document.querySelector('#result .share'),'solo-'+G.score,`餅を焼いて${G.score.toLocaleString()}点！ 称号は「${$('rank').textContent}」`);
   $('go').textContent='もう一回';
-  submit(Math.max(G.score,old));
+  submit(G.score);
   setTimeout(()=>{if(G.mode!=='end')return;tab('solo');$('panel').hidden=false;document.body.classList.add('idle')},700)}
 
 /* ---- 当たり判定（本物のボタンなのでキーボードでも遊べる） ---- */
@@ -526,9 +526,7 @@ async function submit(best){
   placing=true;board();let msg='';
   try{uid=(await api('PUT',{name:myName,best})).id;save('mochi-uid',uid)}catch(e){msg=e.message==='429'?'混み合っています。少し待ってからもう一度。':e.message==='400'?'この名前か記録は載せられません。':'ランキングに載せられませんでした。'}
   placing=false;await refresh();if(msg)board(msg)}
-for(const f of['nameNew','nameEdit']){$(f+'In').value=myName;$(f).onsubmit=e=>{e.preventDefault();const v=$(f+'In').value.trim();if(!v)return;myName=v;save('mochi-name',v);$('nameNewIn').value=$('nameEditIn').value=v;$(f+'In').blur();submit(+load('mochi-best')||0)}}
-/* 載せそびれた自己ベストを、開いたときに送り直す。名前を登録した人だけ */
-function resend(){const best=+load('mochi-best')||0,me=rows.find(r=>r.id===uid),line=me?me.best:rows.length<100?0:rows[rows.length-1].best;if(rankState==='on'&&myName&&best>line&&!placing&&G.mode!=='play')submit(best)}
+for(const f of['nameNew','nameEdit']){$(f+'In').value=myName;$(f).onsubmit=e=>{e.preventDefault();const v=$(f+'In').value.trim();if(!v)return;myName=v;save('mochi-name',v);$('nameNewIn').value=$('nameEditIn').value=v;$(f+'In').blur();submit(rows.find(r=>r.id===uid)?.best||+load('mochi-best')||0)}} // 名前を変えるだけなら点数は動かさない。手元の自己ベストを送るのは、初めて載せるときだけ
 let sure=0;$('erase').onclick=async()=>{const b=$('erase');if(!sure){b.textContent='もう一度押すと消えます';sure=setTimeout(()=>{sure=0;b.textContent='自分の記録を消す'},3000);return}
   clearTimeout(sure);sure=0;b.textContent='自分の記録を消す';try{await api('DELETE');save('mochi-best',0);save('mochi-name','');myName='';$('nameNewIn').value=$('nameEditIn').value='';await refresh()}catch{board('消せませんでした。もう一度試してください。')}};
 
@@ -560,7 +558,7 @@ function replay(el){ // 取った記録と連打の記録から、いまの盤�
   return{score,tops,golds,cell,pend:pend.sort((a,b)=>a.ms-b.ms||a.s-b.s)}}
 const clockOf=()=>D.cl?D.cl.el:T()-D.t0; // 試合の時計。つばぜり合いの間は止まる
 function openDuel(kind,me){
-  if(G.mode==='play'){bank(false);submit(+load('mochi-best')||0);document.body.classList.remove('solo')}hush();
+  if(G.mode==='play'){bank(false);submit(G.score);document.body.classList.remove('solo')}hush();
   D={kind,me,emo:null,emoIn:null,emoSeen:0,r:0,seed:0,ph:'wait',t0:T(),tk:[0,1].map(()=>[{},{},{},{}]),seen:{},fly:[],cue:{},dart:[null,null],rings:[],run:[0,0],lastAt:[-9e9,-9e9],ice:[-1,-1],mash:[{},{}],closed:{},cl:null};G=fresh('duel');parts=[];pops=[];
   $('panel').hidden=true;$('hits').hidden=true;document.body.classList.remove('idle');document.body.classList.add('duel');
   const h=$('duelHits');h.hidden=false;h.textContent='';
@@ -879,7 +877,7 @@ function boot(){
   if(G.mode==='demo'){G.slots=[mk(.6,.65,.55),mk(.3,0),mk(.62,.7,1.02),null,mk(.2,.66),mk(.58,.1)];G.plate=4}
   for(let i=0;i<6;i++)label(i);
   layout();const ro=new ResizeObserver(layout);ro.observe($('stage'));requestAnimationFrame(frame)}
-initBadges();uid=load('mochi-uid');refresh().then(resend);status();boot();
+initBadges();uid=load('mochi-uid');refresh();status();boot();
 }
 </script>
 </body>
