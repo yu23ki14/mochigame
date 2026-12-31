@@ -139,7 +139,7 @@ body:not(.duel) #quit,body.duel .num:not(#timeBox){display:none}
         <li><canvas></canvas><span><b>返す</b>茶色で押す</span></li>
         <li><canvas></canvas><span><b>取る</b>ふくらむほど<wbr>高得点</span></li>
       </ol>
-      <p class="note"><b>ふくらんだ餅5個で確変、得点2倍！<br>さらに5個でドパモード、得点3倍！<br>極上を取ると、時間が0.3秒のびる（70秒まで）</b><br>焦げた餅は3回押してどける。</p>
+      <p class="note"><b>ふくらんだ餅5個で確変、得点2倍！<br>さらに5個でドパモード、得点3倍！<br>ただし、赤い爆弾餅は押すな！<br>極上を取ると、時間が0.3秒のびる（70秒まで）</b><br>焦げた餅は3回押してどける。</p>
     </div>
     <div id="result" hidden aria-live="polite">
       <div id="line"></div><p id="rank"></p><div id="place"></div><div id="tally"></div>
@@ -212,7 +212,7 @@ const FEVER=8,MORE=6,CHARGE=5; // 確変：ふくらんだ餅を5個取ると突
 const DOPA=5,DOPA_T=10; // ドパモード：確変中にふくらんだ餅を5個（次の確変に持ち越す）取ると突入。得点3倍で、置いた瞬間に極上までふくらみ、破裂せず待つ。取るたびに時間がのびる（のび方はだんだん短くなる）
 const HUES=[['#f7bdd1','#ffeaf1','#fff7fa','#ffb6d0','#ff7dab','#b93f70'],['#bfe0f7','#e9f6ff','#f8fdff','#a9dcff','#62b4f5','#2c74b3'],['#c4ecc9','#ecfbee','#f9fffa','#aeedb8','#66cf7c','#2f8a47'],['#f9e2a0','#fff7d9','#fffdf2','#ffe57f','#ffc531','#b07a00'],['#d9c6f7','#f3ecff','#fcfaff','#d2b8ff','#a77df0','#6a42b3']];
 const shuffle=a=>a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(v=>v[1]);
-const fresh=mode=>{const h=shuffle(HEATS);return{mode,t:TIME,score:0,streak:0,run:0,fever:0,charge:0,luck:0,fevers:0,heap:0,dopa:false,dopas:0,ext:0,ring:null,beat:0,quake:0,flash:0,ban:null,plate:0,best:0,ok:0,bad:0,slots:Array(6).fill(null),heat:h,goal:[...h],shift:SHIFT}};
+const fresh=mode=>{const h=shuffle(HEATS);return{mode,t:TIME,score:0,streak:0,run:0,fever:0,charge:0,luck:0,fevers:0,heap:0,dopa:false,dopas:0,booms:0,ext:0,ring:null,beat:0,quake:0,flash:0,ban:null,plate:0,best:0,ok:0,bad:0,slots:Array(6).fill(null),heat:h,goal:[...h],shift:SHIFT}};
 let G=fresh('demo'),parts=[],pops=[],fly=[],clock=0,L={};
 
 /* ---- 音 ---- */
@@ -243,6 +243,14 @@ function fever(more){
   banner(more?'継続！':'確変突入！','#ffd166',1.35);confetti(80);G.quake=1;G.flash=1;buzz([60,40,60,40,120]);speak(more?'継続！':'確変突入！');
   [0,4,7,12,16,19,24].forEach((a,k)=>tone(392*2**(a/12),396*2**(a/12),.22,'square',.07,k*.07));hiss(.5,.14)}
 /* ドパモード */
+/* 爆弾餅：ドパモード中、餅を置くとたまに出る。押すとドパモードが終わる。放っておけば消える。
+   連打の勢いだけで爆発しないよう、出てすぐ(SAFE秒)は押しても何も起きない。長く続くほど出やすい */
+const SAFE=.45,FUSE=2.2,bombRate=()=>G.slots.filter(s=>s?.bomb).length>1||G.ext<4?0:Math.min(.3,.06+.01*G.ext+.03*(G.dopas-1));
+const bomb=()=>({st:'cook',bomb:true,age:0,a:1,b:1,p:.01,lim:9,flip:0,drop:1,id:Math.random(),mood:'angry',hue:['#5a0f14','#7d1a1a','#ff9b80','#e02a1c','#8a0f10','#2a0505']});
+function boom(i){
+  G.dopa=false;G.fever=0;G.charge=0;G.streak=0;G.bad++;G.booms++;pops=[];G.ring={i,t:clock,col:'#ff5a3c'};
+  for(let j=0;j<6;j++){if(G.slots[j]){puffOf(j,j===i?40:12,'#ff7a3c');puffOf(j,10,'#3b302c')}G.slots[j]=null;label(j)}
+  banner('ドカーン！','#ff6a4a',1.5);G.quake=1.4;G.flash=1;buzz(350);speak('ドカーン！');tone(170,28,.8,'sawtooth',.2);tone(90,30,.9,'sine',.3);hiss(.9,.35)}
 const BEST=1.2,puffed=wait=>({st:'cook',a:.6,b:.6,p:.01,lim:1.5,wait,flip:0,drop:1,id:Math.random(),mood:'happy',hue:HUES[Math.floor(Math.random()*HUES.length)]});
 function dopa(){
   G.dopa=true;G.ext=0;G.dopas++;G.heap=0;G.fever=DOPA_T; // 網の6個が、ぽぽぽんと一斉にふくらむ
@@ -252,14 +260,16 @@ function dopa(){
 function feverTick(dt){
   G.quake=Math.max(0,G.quake-dt*2.2);G.flash=Math.max(0,G.flash-dt*2.6);if(G.fever<=0)return;
     G.beat-=dt;if(G.beat<=0){G.beat+=G.dopa?.105:.13;const k=G.step=((G.step??-1)+1)%16;tone(262*2**([0,7,12,16,12,7,12,19,5,12,17,21,17,12,17,24][k]/12),262*2**([0,7,12,16,12,7,12,19,5,12,17,21,17,12,17,24][k]/12),.1,'square',.028);if(k%4===0)tone(120,45,.12,'sine',.2)}
-  G.fever-=dt;if(G.fever<=0){G.fever=0;if(G.dopa){G.dopa=false;G.charge=0;G.slots.forEach(s=>{if(s?.mood){s.mood='';s.p=Math.min(s.p,.8)}}); // 残った餅は、あわてず取れるところまで戻す
+  G.fever-=dt;if(G.fever<=0){G.fever=0;if(G.dopa){G.dopa=false;G.charge=0;G.slots.forEach((s,j)=>{if(s?.bomb){G.slots[j]=null;label(j)}else if(s?.mood){s.mood='';s.p=Math.min(s.p,.8)}}); // 残った餅は、あわてず取れるところまで戻す
     banner('ドパモードおわり','#ff9fd0',.9);tone(700,180,.6,'triangle',.12)}else if(G.luck<2&&G.t>1&&Math.random()<.5)fever(true);else{G.charge=0;banner('確変おわり','#fff8ea',.8);tone(500,180,.4,'triangle',.12)}}}
 function spoil(i,s,kind){if(G.streak>4)banner('連続ストップ','#fff8ea',.7);s.st=kind;s.scr=0;G.bad++;G.streak=0;label(i);
   if(kind==='burst'){say(i,'破裂！','#ffd166',1.25);puffOf(i,16,'#fffaf0');tone(320,50,.25,'square',.12);hiss(.25,.25)}
   else{say(i,'黒焦げ','#ffd166');puffOf(i,12,'#3b302c');tone(140,60,.35,'sawtooth',.09)}}
 function tap(i){
   const s=G.slots[i];
-  if(!s){G.slots[i]={st:'cook',a:0,b:0,p:0,lim:R(1,1.35),flip:0,drop:1,id:Math.random()};if(G.dopa){G.slots[i]=puffed(0);tone(330,880,.16,'sine',.14);puffOf(i,6,'#ffffff')}tone(220,130,.1);hiss(.18,.06)}
+  if(s?.bomb){if(s.age>=SAFE)boom(i);return}
+  if(!s){G.slots[i]={st:'cook',a:0,b:0,p:0,lim:R(1,1.35),flip:0,drop:1,id:Math.random()};if(G.dopa&&Math.random()<bombRate()){G.slots[i]=bomb();tone(300,90,.25,'square',.08);if(!G.told){G.told=true;banner('赤い餅は押すな！','#ff6a4a',.95);speak('赤い餅は、押すな！')}}
+    else if(G.dopa){G.slots[i]=puffed(0);tone(330,880,.16,'sine',.14);puffOf(i,6,'#ffffff')}tone(220,130,.1);hiss(.18,.06)}
   else if(s.st!=='cook'){puffOf(i,4,'#5a463c');hiss(.08,.15);s.scr++;if(s.scr>=3){G.slots[i]=null;tone(400,700,.08)}}
   else if(s.p>0)take(i,s);
   else{[s.a,s.b]=[s.b,s.a];s.flip=1;tone(300,480,.09);hiss(.2,.07)}
@@ -283,6 +293,7 @@ function step(dt){
     if(!s)return;
     s.flip=Math.max(0,s.flip-dt/.26);s.drop=Math.max(0,s.drop-dt/.16);
     if(s.st!=='cook')return;
+    if(s.bomb){s.age+=dt;s.p=BEST*Math.min(1,s.age/.2,Math.max(.01,(FUSE+.3-s.age)/.3));if(s.age>=FUSE+.3){G.slots[i]=null;puffOf(i,6,'#5a463c');label(i)}return}
     if(G.dopa){if((s.wait-=dt)<=0)s.p=Math.min(BEST,s.p+dt*7);return}
     const r=G.heat[i]*ramp,was=s.a,w=s.p;s.a+=BROWN*r*dt;
     if(was<DONE&&s.a>=DONE)tone(980,1000,.05,'sine',.05);
@@ -316,9 +327,9 @@ function finish(){
 /* ---- 当たり判定（本物のボタンなのでキーボードでも遊べる） ---- */
 const hits=$('hits');
 for(let i=0;i<6;i++){const b=document.createElement('button');b.id='slot'+(i+1);
-  b.onpointerdown=e=>{e.preventDefault();if(G.mode!=='play')return;const j=i+L.cols,m=G.slots[j];tap(m?.st==='cook'&&onDome(...spot(e),L.at(j),L.s,m.p)?j:i)};
+  b.onpointerdown=e=>{e.preventDefault();if(G.mode!=='play')return;const j=i+L.cols,m=G.slots[j];tap(m?.st==='cook'&&!m.bomb&&onDome(...spot(e),L.at(j),L.s,m.p)?j:i)};
   b.onkeydown=e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();if(G.mode==='play')tap(i)}};hits.append(b)}
-function label(i){const s=G.slots[i];hits.children[i].setAttribute('aria-label',(i+1)+'番の網：'+(!s?'空き。餅を置く':s.st!=='cook'?'こびりつき。こする':s.p?'ふくらみ中。取る':'焼いている。裏返す'))}
+function label(i){const s=G.slots[i];hits.children[i].setAttribute('aria-label',(i+1)+'番の網：'+(!s?'空き。餅を置く':s.bomb?'爆弾餅。押さない':s.st!=='cook'?'こびりつき。こする':s.p?'ふくらみ中。取る':'焼いている。裏返す'))}
 addEventListener('keydown',e=>{if(G.mode==='play'&&!e.repeat&&e.key>='1'&&e.key<='6')tap(e.key-1)});
 /* 連打や両手の同時押しで画面が拡大しないようにする。iPhoneは touch-action だけでは止まらないことがある。メニューの拡大は残す */
 $('stage').addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault()},{passive:false});
@@ -340,6 +351,7 @@ function toast(v,al=1){v=clamp(v,0,1);let k=1;while(STOPS[k][0]<v)k++;const a=ST
 const rr=(g,x,y,w,h,r)=>{g.beginPath();g.roundRect(x,y,w,h,r)};
 function face(g,s,mood,ink='#4a2418'){
   g.fillStyle=g.strokeStyle=ink;g.lineWidth=s*.022;g.lineCap='round';const e=s*.1;
+  if(mood==='angry'){g.fillStyle='#fff3d6';for(const d of[-1,1]){g.beginPath();g.moveTo(d*s*.03,-s*.015);g.lineTo(d*s*.16,-s*.075);g.quadraticCurveTo(d*s*.17,s*.03,d*s*.09,s*.03);g.closePath();g.fill()}g.strokeStyle='#fff3d6';g.lineWidth=s*.026;g.lineJoin='round';g.beginPath();for(let k=0;k<7;k++)g.lineTo((k-3)*s*.033,s*(k%2?.075:.115));g.stroke();return}
   if(mood==='happy'){for(const d of[-1,1]){g.beginPath();g.arc(d*e,0,s*.032,Math.PI,0);g.stroke()}}
   else if(mood==='panic'){for(const d of[-1,1]){g.beginPath();g.moveTo(d*e-d*s*.03,-s*.03);g.lineTo(d*e+d*s*.02,0);g.lineTo(d*e-d*s*.03,s*.03);g.stroke()}}
   else for(const d of[-1,1]){g.beginPath();g.arc(d*e,0,s*.02,0,7);g.fill()}
@@ -419,12 +431,16 @@ function words(at,s,W){
   c.textAlign='center';c.lineJoin='round';
   for(const p of pops){let[x,y]=at(p.i);y-=s*(.42+p.t*.35)-(p.big<1?s*.24:0);c.globalAlpha=clamp((1.1-p.t)*3,0,1);const z=clamp(s*.155*p.big,14,34);c.font=`${z}px ${POP}`;const hw=c.measureText(p.text).width/2+8;x=clamp(x,hw,W-hw);y=Math.max(y,z+4);c.lineWidth=z*.32;c.strokeStyle='#6e130b';c.strokeText(p.text,x,y);c.fillStyle=p.col;c.fillText(p.text,x,y)}c.globalAlpha=1}
 const effects=(at,s,W)=>{specks(at,s);words(at,s,W)};
+function fuse(x,y,s,m){ // 導火線。残りが短くなるほど火が下りてくる
+  const k=clamp(m.p/BEST,0,1);if(k<.5)return;const top=y-s*.66*k,u=1-clamp(m.age/FUSE,0,1),at=t=>[x+s*.16*t+s*.05*Math.sin(t*5),top-s*.2*t];
+  c.lineCap='round';c.strokeStyle='#2a0505';c.lineWidth=s*.05;c.beginPath();for(let t=0;t<=u+.01;t+=.1)c.lineTo(...at(t));c.stroke();
+  const[a,b]=at(u),z=s*(calm?.08:.07+.025*Math.sin(clock*40));for(const[r,col]of[[1.7,'#ff7a3c'],[1,'#fff3a8']]){c.fillStyle=col;c.beginPath();for(let j=0;j<12;j++){const w=j*.5236+(calm?0:clock*9),q=z*r*(j%2?.5:1);c.lineTo(a+Math.cos(w)*q,b+Math.sin(w)*q)}c.fill()}}
 function draw(){
   const{W,H,s,gx,gy,gw,gh}=L,hotNow=G.fever>0&&G.mode==='play',q=calm?0:G.quake*G.quake*s*.07;c.save();if(q)c.translate(Math.sin(clock*71)*q,Math.cos(clock*57)*q);
   if(hotNow)(G.dopa?candyLand:rays)(gx+gw/2,gy+gh/2,Math.hypot(W,H));
   backdrop('solo'+hotNow,()=>{if(hotNow)c.clearRect(0,0,W,H);else{c.fillStyle=L.wave;c.fillRect(0,0,W,H)}brazier(gx,gy,gw,gh,s,G.heat,L.at)});
   plate(L.px,L.py,s,G.plate,G.plate&&!hotNow?G.plate+'個':'');
-  G.slots.forEach((o,i)=>{const[x,y]=L.at(i);if(o)o.st==='cook'?mochi(c,x,y+s*.03,s,o):mess(c,x,y,s,o);
+  G.slots.forEach((o,i)=>{const[x,y]=L.at(i);if(o)o.st==='cook'?(mochi(c,x,y+s*.03,s,o),o.bomb&&fuse(x,y,s,o)):mess(c,x,y,s,o);
     else if(G.mode==='play'){c.strokeStyle='#fff8eacc';c.lineWidth=s*.03;c.lineCap='round';c.beginPath();c.moveTo(x-s*.08,y);c.lineTo(x+s*.08,y);c.moveTo(x,y-s*.08);c.lineTo(x,y+s*.08);c.stroke()}});
   if(G.ring){const u=(clock-G.ring.t)/.35;if(u>=1)G.ring=null;else{const[x,y]=L.at(G.ring.i);for(const[k,col]of[[.75,G.ring.col],[.5,'#ffffff']]){c.globalAlpha=1-u;c.strokeStyle=col;c.lineWidth=s*.1*(1-u);c.beginPath();c.arc(x,y,s*(.2+u*k),0,7);c.stroke()}c.globalAlpha=1}}
   specks(L.at,s);
