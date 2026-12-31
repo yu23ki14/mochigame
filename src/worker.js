@@ -10,11 +10,12 @@ export default {
     if (url.pathname.startsWith('/s/')) return share(url);
     if (origin && origin !== url.origin) return json({ error: 'origin' }, 403);
 
-    const room = url.pathname.match(/^\/api\/rooms\/([A-HJ-NP-Z2-9]{6})$/);
+    const room = url.pathname.match(/^\/api\/(rooms|party)\/([A-HJ-NP-Z2-9]{6})$/);
     if (room) {
       if (req.headers.get('upgrade') !== 'websocket') return json({ error: 'websocket' }, 426);
       if (await limited(req, env)) return json({ error: 'busy' }, 429);
-      return env.ROOM.get(env.ROOM.idFromName(room[1])).fetch(req);
+      const ns = room[1] === 'party' ? env.PARTY : env.ROOM;
+      return ns.get(ns.idFromName(room[2])).fetch(req);
     }
     if (url.pathname === '/api/match') {
       if (req.headers.get('upgrade') !== 'websocket') return json({ error: 'websocket' }, 426);
@@ -179,5 +180,74 @@ export class Room extends DurableObject {
     if (this.live().length === 2) return this.ctx.storage.setAlarm(Date.now() + ROOM_TTL);
     for (const ws of this.live()) ws.close(4404, 'expired');
     await this.ctx.storage.deleteAll();
+  }
+}
+
+/* ---- 友達と集まる部屋。4席まで。だれかの近況を、だれの席からかを添えて全員へ配る。
+   0番の席は部屋を作った人。試合の進行はその人の画面が決める。席は key で覚えるので、切れてもつなぎ直せる ---- */
+const SEATS = 4;
+export class Party extends DurableObject {
+  async fetch(req) {
+    const q = new URL(req.url).searchParams, key = q.get('key') || '', host = q.get('role') === 'host';
+    const { 0: client, 1: server } = new WebSocketPair();
+    const refuse = (code, why) => { server.accept(); server.close(code, why); return new Response(null, { status: 101, webSocket: client }); };
+    if (!/^[\w-]{16,64}$/.test(key)) return refuse(4400, 'key');
+
+    let seats = await this.ctx.storage.get('seats');
+    if (!seats) {
+      if (!host) return refuse(4404, 'no room');
+      seats = Array(SEATS).fill(null);
+      await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL);
+    }
+    let i = seats.findIndex(s => s?.key === key);
+    if (i < 0) {
+      if (host) { if (seats[0]) return refuse(4409, 'taken'); i = 0; }
+      else i = seats.findIndex((s, k) => k && !s);
+      if (i < 0) i = seats.findIndex((s, k) => k && !this.at(k).length); // 切れたままの席は、新しい人にゆずる
+      if (i < 0) return refuse(4409, 'full');
+      seats[i] = { key, id: crypto.randomUUID().slice(0, 8) };
+      await this.ctx.storage.put('seats', seats);
+    }
+    for (const ws of this.at(i)) { ws.serializeAttachment({ gone: true }); ws.close(4000, 'replaced'); }
+    this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ i, id: seats[i].id });
+    this.tell(seats);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  live() { return this.ctx.getWebSockets().filter(ws => { const a = ws.deserializeAttachment(); return ws.readyState === 1 && a && !a.gone; }); }
+  at(i) { return this.live().filter(ws => ws.deserializeAttachment().i === i); }
+  tell(seats) { // いる席は番号札、切れている席は空文字、空席は null
+    const ids = seats.map((s, i) => s && (this.at(i).length ? s.id : ''));
+    for (const ws of this.live()) ws.send(JSON.stringify({ t: 'seats', me: ws.deserializeAttachment().i, ids }));
+  }
+  async webSocketMessage(ws, msg) {
+    if (typeof msg !== 'string' || msg.length > 20000) return ws.close(1009, 'too big');
+    const a = ws.deserializeAttachment(); let v;
+    if (!a || a.gone) return;
+    try { v = JSON.parse(msg); } catch { return; }
+    if (v?.t === 'bye') return this.leave(ws, true);
+    const out = JSON.stringify({ t: 'm', i: a.i, id: a.id, v });
+    for (const o of this.live()) if (o !== ws) o.send(out);
+  }
+  webSocketClose(ws) { return this.leave(ws); }
+  webSocketError(ws) { return this.leave(ws); }
+  async leave(ws, bye = false) {
+    const a = ws.deserializeAttachment();
+    if (!a || a.gone) return;
+    ws.serializeAttachment({ gone: true });
+    try { ws.close(1000); } catch {}
+    if (bye && a.i === 0) return this.shut();
+    const seats = await this.ctx.storage.get('seats');
+    if (!seats) return;
+    if (bye && seats[a.i]?.id === a.id) { seats[a.i] = null; await this.ctx.storage.put('seats', seats); }
+    this.tell(seats);
+  }
+  async shut() {
+    for (const ws of this.live()) { ws.serializeAttachment({ gone: true }); ws.close(4410, 'closed'); }
+    await this.ctx.storage.deleteAll();
+  }
+  async alarm() {
+    if (this.live().length > 1) return this.ctx.storage.setAlarm(Date.now() + ROOM_TTL);
+    await this.shut();
   }
 }

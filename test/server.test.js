@@ -83,6 +83,22 @@ test('待合室: 画面の版が違う人とは組まない', { timeout: 20000 }
   assert.equal(x.code, y.code);
   old.ws.close();
 });
+test('友達の部屋: 4席・配達・つなぎ直し・退席・解散', { timeout: 20000 }, async () => {
+  const sit = (role, key) => open(`/api/party/PQRSTU?role=${role}&key=${key.repeat(20)}`);
+  assert.deepEqual(await sit('join', 'x').next(), { closed: 4404 });
+  const p = [sit('host', 'a')], on = m => m.ids.map(v => v === null ? '-' : v ? 'o' : 'x').join('');
+  assert.equal(on(await p[0].next()), 'o---');
+  for (const k of 'bcd') { p.push(sit('join', k)); const m = await p.at(-1).next(); assert.equal(m.me, p.length - 1); for (const q of p.slice(0, -1)) await q.next(); }
+  assert.deepEqual(await sit('join', 'e').next(), { closed: 4409 });
+  assert.deepEqual(await sit('host', 'e').next(), { closed: 4409 });
+  p[2].ws.send('{"n":1,"i":0}');
+  for (const i of [0, 1, 3]) { const m = await p[i].next(); assert.deepEqual([m.t, m.i, m.v], ['m', 2, { n: 1, i: 0 }]); }
+  p[1].ws.close(); for (const i of [0, 2, 3]) assert.equal(on(await p[i].next()), 'oxoo');
+  p[1] = sit('join', 'b'); assert.equal((await p[1].next()).me, 1); for (const i of [0, 2, 3]) assert.equal(on(await p[i].next()), 'oooo');
+  p[3].ws.send('{"t":"bye"}'); for (const i of [0, 1, 2]) assert.equal(on(await p[i].next()), 'ooo-');
+  p[0].ws.send('{"t":"bye"}'); assert.deepEqual(await p[1].next(), { closed: 4410 });
+  assert.deepEqual(await sit('join', 'b').next(), { closed: 4404 });
+});
 function png(b) { // 壊れていないか（CRCとadler32）を確かめながら読む
   const idat = []; let i = 8, size;
   while (i < b.length) {
