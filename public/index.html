@@ -54,13 +54,13 @@ body:not(.duel) #quit,body.duel .num:not(#timeBox){display:none}
 </header>
 
 <style>
-#stage{position:relative;overflow:hidden}
+#stage{position:relative;overflow:hidden}#stage,#stage *{touch-action:none}
 #cv{position:absolute;inset:0;width:100%;height:100%}
 #duelHits{position:absolute;inset:0;touch-action:none}#duelHits[hidden],#hits[hidden]{display:none}#duelHits button{position:absolute;border-radius:18px}#duelHits .pad{border:3px solid #fff8ea;font:400 24px/1 var(--pop);color:#fff}#duelHits .p0{background:#2f6fb5}#duelHits .p1{background:#b87400}#duelHits .pad.ice{background:#bfe9ff!important;color:#2f6fb5;border-style:dashed}#duelHits.mash .pad{animation:mash .22s infinite alternate}@keyframes mash{to{filter:brightness(1.45);transform:scale(.95)}}#timeBox.stop b{color:var(--gold)}
 #duelHits .pad.hit{filter:brightness(1.4);transform:scale(.93)}
 #live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
 #duelHits button:not(.pad){background:none;border:0}#duelHits button{padding:0;touch-action:none;-webkit-tap-highlight-color:transparent}
-#hits button{position:absolute;background:none;border:0;border-radius:18px;padding:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#hits button{position:absolute;background:none;border:0;border-radius:18px;padding:0;-webkit-tap-highlight-color:transparent}
 </style>
 <main id="stage"><canvas id="cv" aria-hidden="true"></canvas><div id="hits"></div><div id="duelHits" hidden></div><p id="seek">対戦相手をさがし中</p><p id="live" aria-live="polite"></p></main>
 
@@ -320,6 +320,9 @@ for(let i=0;i<6;i++){const b=document.createElement('button');b.id='slot'+(i+1);
   b.onkeydown=e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();if(G.mode==='play')tap(i)}};hits.append(b)}
 function label(i){const s=G.slots[i];hits.children[i].setAttribute('aria-label',(i+1)+'番の網：'+(!s?'空き。餅を置く':s.st!=='cook'?'こびりつき。こする':s.p?'ふくらみ中。取る':'焼いている。裏返す'))}
 addEventListener('keydown',e=>{if(G.mode==='play'&&!e.repeat&&e.key>='1'&&e.key<='6')tap(e.key-1)});
+/* 連打や両手の同時押しで画面が拡大しないようにする。iPhoneは touch-action だけでは止まらないことがある。メニューの拡大は残す */
+$('stage').addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault()},{passive:false});
+for(const t of['gesturestart','dblclick'])document.addEventListener(t,e=>{if($('panel').hidden)e.preventDefault()},{passive:false});
 const wake=()=>{try{ac??=new(window.AudioContext||webkitAudioContext)();ac.resume()}catch{}};
 $('go').onclick=()=>{wake();if(G.mode==='play')return;if(D){if(D.ph!=='over')return;endDuel()}start()};
 function tab(n){for(const k of['solo','duel','rank','badge']){$('t-'+k).setAttribute('aria-selected',k===n);$('v-'+k).hidden=k!==n}}
