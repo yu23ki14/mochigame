@@ -8,12 +8,12 @@ import win from './share/win.bin';
 import lose from './share/lose.bin';
 import draw from './share/draw.bin';
 
-const RANKS = [[0, '生焼け見習い', rank0], [3000, '七輪番', rank1], [8000, '餅奉行', rank2], [18000, '餅焼き名人', rank3], [30000, '餅の神', rank4]]; // public/index.html の RANKS と同じにする
+const RANKS = [[0, '生焼け見習い', rank0], [3000, '七輪番', rank1], [10000, '餅奉行', rank2], [30000, '餅焼き名人', rank3], [60000, '餅の神', rank4]]; // public/index.html の RANKS と同じにする
 const DUEL = { win: ['オンライン対戦で勝ち！', win], lose: ['オンライン対戦で負け…', lose], draw: ['オンライン対戦で引き分け', draw] };
-const W = 1200, ROWS = 130, LINE = W + 1, IMAGE_VERSION = 5; // 画像を作り直したら上げる
+const W = 1200, ROWS = 130, LINE = W + 1, IMAGE_VERSION = 6; // 画像を作り直したら上げる
 
 export async function share(url, maxScore) {
-  const m = url.pathname.match(/^\/s\/(?:solo-(0|[1-9]\d{0,4})|(win|lose|draw))(\.png)?$/), score = m?.[1] && +m[1];
+  const m = url.pathname.match(/^\/s\/(?:solo-(0|[1-9]\d{0,5})|(win|lose|draw))(\.png)?$/), score = m?.[1] && +m[1];
   if (!m || (m[1] && (score > maxScore || score % 10))) return Response.redirect(url.origin + '/', 302);
   const rank = m[1] && RANKS.findLast(r => score >= r[0]);
   if (m[3]) return new Response(rank ? await scoreImage(rank[2], score) : DUEL[m[2]][1], { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=604800' } });

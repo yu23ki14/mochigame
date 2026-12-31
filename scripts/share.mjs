@@ -17,7 +17,7 @@ const out = await draw(() => {
     if (solo) {
       text(sub, 66, 40, '#ffd166'); text(head, 190, 104, '#fff8ea');
       // 点数の帯。ここだけサーバーが数字を差し込むので、行の範囲 225〜355 には無地の札と背景だけを置く
-      g.fillStyle = INK; d.rr(g, 290, 225, 620, GH, 34); g.fill();
+      g.fillStyle = INK; d.rr(g, 230, 225, 740, GH, 34); g.fill();
       g.fillStyle = INK; g.fillRect(0, H, W, GH); g.textAlign = 'left'; g.fillStyle = '#ffd166'; g.font = `104px ${FONT}`; glyphs = {}; let x = 0;
       for (const ch of '0123456789,点') { if (ch === '点') g.font = `68px ${FONT}`; const w = Math.ceil(g.measureText(ch).width) + 2; g.fillText(ch, x + 1, H + 102); glyphs[ch] = [x, w]; x += w; }
       if (x > W) throw Error('数字が入りきらない ' + x);
