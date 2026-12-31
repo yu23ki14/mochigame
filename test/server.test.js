@@ -94,7 +94,7 @@ function png(b) { // 壊れていないか（CRCとadler32）を確かめなが�
 }
 test('シェア: 結果ごとの題名と画像を返し、変なURLはトップへ', async () => {
   const get = p => fetch(BASE + p, { redirect: 'manual' });
-  for (const [p, title] of [['solo-19940', '19,940点・餅焼き名人'], ['solo-0', '0点・生焼け見習い'], ['solo-25000', '25,000点・餅の神'], ['win', 'オンライン対戦で勝ち！'], ['lose', '負け…'], ['draw', '引き分け']]) {
+  for (const [p, title] of [['solo-19940', '19,940点・餅焼き名人'], ['solo-0', '0点・生焼け見習い'], ['solo-30000', '30,000点・餅の神'], ['win', 'オンライン対戦で勝ち！'], ['lose', '負け…'], ['draw', '引き分け']]) {
     const h = await (await get('/s/' + p)).text();
     assert.ok(h.includes('og:title" content="') && h.includes(title), p);
     assert.ok(h.includes(`/s/${p}.png?v=`) && h.includes("location.replace('/')"));
