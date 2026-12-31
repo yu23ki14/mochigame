@@ -8,16 +8,16 @@ import win from './share/win.bin';
 import lose from './share/lose.bin';
 import draw from './share/draw.bin';
 
-const RANKS = [[0, '生焼け見習い', rank0], [2000, '七輪番', rank1], [5000, '餅奉行', rank2], [9000, '餅焼き名人', rank3], [13000, '餅の神', rank4]]; // public/index.html の RANKS と同じにする
+const RANKS = [[0, '生焼け見習い', rank0], [3000, '七輪番', rank1], [7000, '餅奉行', rank2], [15000, '餅焼き名人', rank3], [25000, '餅の神', rank4]]; // public/index.html の RANKS と同じにする
 const DUEL = { win: ['オンライン対戦で勝ち！', win], lose: ['オンライン対戦で負け…', lose], draw: ['オンライン対戦で引き分け', draw] };
-const W = 1200, ROWS = 130, LINE = W + 1, IMAGE_VERSION = 2; // 画像を作り直したら上げる
+const W = 1200, ROWS = 130, LINE = W + 1, IMAGE_VERSION = 3; // 画像を作り直したら上げる
 
 export async function share(url, maxScore) {
   const m = url.pathname.match(/^\/s\/(?:solo-(0|[1-9]\d{0,4})|(win|lose|draw))(\.png)?$/), score = m?.[1] && +m[1];
   if (!m || (m[1] && (score > maxScore || score % 10))) return Response.redirect(url.origin + '/', 302);
   const rank = m[1] && RANKS.findLast(r => score >= r[0]);
   if (m[3]) return new Response(rank ? await scoreImage(rank[2], score) : DUEL[m[2]][1], { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=604800' } });
-  const title = (rank ? `${score.toLocaleString('en-US')}点・${rank[1]}` : DUEL[m[2]][0]) + '｜ぷくっと七輪', page = url.origin + url.pathname, img = `${page}.png?v=${IMAGE_VERSION}`;
+  const title = (rank ? `${score.toLocaleString('en-US')}点・${rank[1]}` : DUEL[m[2]][0]) + '｜ドパ餅', page = url.origin + url.pathname, img = `${page}.png?v=${IMAGE_VERSION}`;
   // クローラーはここのタグを読み、人はトップへ移る。og:url をトップにすると、トップの画像が使われてしまう
   return new Response(`<!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><title>${title}</title>
@@ -26,12 +26,12 @@ export async function share(url, maxScore) {
 <meta name="description" content="ふくらんだら、取る！ 60秒で餅を焼いて勝負。無料ですぐ遊べます。">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="ふくらんだら、取る！ 60秒で餅を焼いて勝負。無料ですぐ遊べます。">
-<meta property="og:type" content="website"><meta property="og:site_name" content="ぷくっと七輪"><meta property="og:locale" content="ja_JP">
+<meta property="og:type" content="website"><meta property="og:site_name" content="ドパ餅"><meta property="og:locale" content="ja_JP">
 <meta property="og:url" content="${page}">
 <meta property="og:image" content="${img}"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${title}">
 <meta name="twitter:card" content="summary_large_image">
 <script>location.replace('/')</script></head>
-<body style="background:#b52a1c;font:700 18px sans-serif;text-align:center;padding:40vh 20px"><a href="/" style="color:#fff8ea">ぷくっと七輪で遊ぶ</a></body></html>`,
+<body style="background:#b52a1c;font:700 18px sans-serif;text-align:center;padding:40vh 20px"><a href="/" style="color:#fff8ea">ドパ餅で遊ぶ</a></body></html>`,
     { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' } });
 }
 

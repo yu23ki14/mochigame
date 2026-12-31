@@ -27,10 +27,10 @@ const out = await draw(() => {
   const F = { mood: 'flat', a: .5, b: .55 }, J = { p: .62, mood: 'happy' }, B = { p: 1, mood: 'happy' }, G = { p: .75, mood: 'happy', gold: true };
   const row = (a, b, c, b2, a2) => [[110, 540, 200, a], [1090, 540, 200, a2], [320, 548, 225, b], [880, 548, 225, b2], [600, 552, 250, c]];
   const casts = [row(F, F, F, F, { mess: 'burnt' }), row(F, F, J, F, F), row(F, J, J, J, F), row(J, B, B, B, J), row(G, G, { ...G, p: 1 }, G, G)];
-  d.ranks.forEach((r, i) => make('rank' + i, r[1], 'ぷくっと七輪', casts[i], true));
-  make('win', '勝ち！', 'ぷくっと七輪 オンライン対戦', row(J, B, { ...G, p: 1 }, B, J));
-  make('lose', '負け…', 'ぷくっと七輪 オンライン対戦', row(F, { mess: 'burnt' }, F, { mess: 'burst' }, F));
-  make('draw', '引き分け', 'ぷくっと七輪 オンライン対戦', row(F, J, J, J, F));
+  d.ranks.forEach((r, i) => make('rank' + i, r[1], 'ドパ餅', casts[i], true));
+  make('win', '勝ち！', 'ドパ餅 オンライン対戦', row(J, B, { ...G, p: 1 }, B, J));
+  make('lose', '負け…', 'ドパ餅 オンライン対戦', row(F, { mess: 'burnt' }, F, { mess: 'burst' }, F));
+  make('draw', '引き分け', 'ドパ餅 オンライン対戦', row(F, J, J, J, F));
   return res;
 });
 mkdirSync('.wrangler/share', { recursive: true });
