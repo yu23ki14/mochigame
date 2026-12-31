@@ -156,7 +156,7 @@ body:not(.duel) #quit,body.duel .num:not(#timeBox){display:none}
         <li><canvas></canvas><span><b>チャンス！</b>3点</span></li>
         <li class="row"><b>同時に取ったら連打！</b>勝てば2倍</li>
         <li class="row"><b>金の餅は20点！</b>出たらすぐ取る</li>
-        <li class="row"><b>最後の5秒はドパモード！</b>ぜんぶ20点</li>
+        <li class="row"><b>最後の5秒はドパモード！</b>金が3つ</li>
       </ol>
       <button class="big" id="online" style="margin-top:12px" >だれかと対戦</button>
       <button class="sub" id="friend">友達と対戦</button>
@@ -461,7 +461,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;clock+=dt
 
 /* ---- もちバッジ。集めたものはこのブラウザに残る ---- */
 const BADGES=[['maru','まるもち','ひとりで合計100個取る','mochi-total',100],['isobe','いそべもち','ひとりで1回に極上を30個'],['kinako','きなこもち','ひとりで30,000点'],['ankoro','あんころもち','ひとりで80,000点'],['sakura','さくらもち','ぷっくり以上を40連続'],
-  ['yomogi','よもぎもち','失敗なしで60秒、20個以上'],['mame','まめもち','ひとりで合計1,000個取る','mochi-total',1000],['ichigo','いちご大福','オンライン対戦で10勝','mochi-wins',10],['hishi','ひしもち','オンラインで金の餅を5個','mochi-gold',5],['kagami','かがみもち','ほかの9種類を全部集める']];
+  ['yomogi','よもぎもち','失敗なしで60秒、20個以上'],['mame','まめもち','ひとりで合計1,000個取る','mochi-total',1000],['ichigo','いちご大福','オンライン対戦で10勝','mochi-wins',10],['hishi','ひしもち','オンラインで金の餅を20個','mochi-gold',20],['kagami','かがみもち','ほかの9種類を全部集める']];
 let owned={},toasts=[],toastEnd=0;try{owned=JSON.parse(load('mochi-badges'))||{}}catch{}
 function badgeArt(k,id,lit){ // 100×100の座標で描く。まだのものは影だけ
   k.width=k.height=174;const g=k.getContext('2d');g.scale(1.74,1.74);
@@ -515,7 +515,7 @@ let sure=0;$('erase').onclick=async()=>{const b=$('erase');if(!sure){b.textConte
 /* ---- 対戦：餅4つを2人で取り合う。
    焼け方は種(seed)から両者が同じ計算をし、送るのは「どの餅を何ミリ秒で取ったか」だけ。
    早さは各自の端末で測って比べるので、通信の遅れは勝敗に響かない ---- */
-const VER=4; // 盤面や得点の計算を変えたら上げる。版の違う相手とは対戦しない
+const VER=5; // 盤面や得点の計算を変えたら上げる。版の違う相手とは対戦しない
 const LEAD=1500,PLAY=45000,END=LEAD+PLAY,GAP=280,HOLD=250,FLY=340,ICE_MS=1500,TIE=10,INTRO=700,MASH=3000,ENDING=1100,COL=['#8fc7ff','#ffd166'],RIM=['#2f6fb5','#d08a00'],KEYS=['qwas','iokl'],POS=['左上','右上','左下','右下'];
 let D=null,M={s:'idle'};
 const T=()=>performance.now(),self=()=>room?.peers().find(p=>p.sameTab),peer=id=>room?.peers().find(p=>p.peer===id),dz=p=>p?.presence?.duel||{};
@@ -525,23 +525,25 @@ function bake(seed,s,k){ // s番の網のk個目。後になるほど少し早�
   return{wait:r()*700,ripe,top,burst,fe,fa:.16+r()*.14}}
 const GOLD={wait:0,ripe:1,top:1200,burst:2000,fe:0,fa:0}; // ふくらんだまま出てきて、2秒で破裂する
 const goldOf=seed=>{const r=rng(seed^0x5bd1e995);r();return{s:Math.floor(r()*4),from:LEAD+10000+r()*22000}}; // 金の餅は1試合に1個。この網で、この時刻のあと最初に置かれる餅
-/* ドパモード：最後の5秒。網がカラフル餅だけになり、1個20点。つばぜり合いとフリーズはなし。
+/* ドパモード：最後の5秒。網がカラフル餅だけになり、1個3点。金の餅も3つ出る。つばぜり合いとフリーズはなし。
    出る時刻は取った時刻と無関係に決まっている（各網でPACEごと）。取った順に次が出る形だと、先に取った人がずっと有利になる。
    餅の番号はDKから数える。それまでに何個焼けたかと切り離すので、相手の記録が遅れて届いても番号がずれない */
 const RUSH=END-5000,DK=50,PACE=400,CALM=600; // CALM：始まる直前の同時取りも早いほうの勝ちにして、つばぜり合いが食いこまないようにする
-const frozen=(i,el)=>el<D.ice[i]&&el<RUSH,rushAt=(s,k)=>RUSH+[0,2,3,1][s]*PACE/4+(k-DK)*PACE;
+const frozen=(i,el)=>el<D.ice[i]&&el<RUSH,TURN=[0,2,3,1],rushAt=(s,k)=>RUSH+TURN[s]*PACE/4+(k-DK)*PACE;
+const hueOf=(k,s)=>HUES[[0,1,2,4][(k*3+s)%4]]; // 黄色は金とまぎらわしいので使わない
+const rushGold=seed=>{const r=rng(seed^0x2f6e2b1);r();return[4,17,30].map(n=>n+Math.floor(r()*9))}; // 金が出るのは何番目か。序盤・中盤・終盤に1つずつ。金は2つ分の時間とどまる
 function replay(el){ // 取った記録と連打の記録から、いまの盤面と得点を組み立てる
-  const score=[0,0],tops=[0,0],golds=[0,0],rush=[0,0],cell=[],pend=[],G1=goldOf(D.seed);
+  const score=[0,0],tops=[0,0],golds=[0,0],rush=[0,0],cell=[],pend=[],G1=goldOf(D.seed),G3=rushGold(D.seed);
   for(let s=0;s<4;s++){let st=LEAD+bake(D.seed,s,0).wait,cur=null,last=null,gilt=false;
-    for(let k=0;k<99&&st<END;k++){const dp=k>=DK,gold=!dp&&!gilt&&s===G1.s&&st>=G1.from,b=dp||gold?GOLD:bake(D.seed,s,k),R=dp?st:st+b.ripe,P=dp?END+1:st+b.top,B=dp?st+PACE:Math.min(RUSH,st+b.burst),at={k,s,st,R,P,B,b,gold,dp};if(gold)gilt=true;let by=-1,ms=B;
+    for(let k=0;k<99&&st<END;k++){const dp=k>=DK,gold=dp?G3.includes(TURN[s]+(k-DK)*4):!gilt&&s===G1.s&&st>=G1.from,b=dp||gold?GOLD:bake(D.seed,s,k),R=dp?st:st+b.ripe,P=dp?st:st+b.top,B=dp?st+PACE*(gold?2:1):Math.min(RUSH,st+b.burst),at={k,s,st,R,P,B,b,gold,dp};if(gold&&!dp)gilt=true;let by=-1,ms=B;
       const t=[0,1].map(i=>{const v=D.tk[i][s][k];return v!=null&&v>=st&&v<B&&v<=END?v:null});
       for(const i of[0,1])if(t[i]!=null&&t[i]<ms){by=i;ms=t[i]}
       if(ms>el||(by<0&&B>END)){cur=at;break}
-      if(by<0&&ms>=RUSH){if(!dp)k=DK-1;st=rushAt(s,k+1);if(st>el)break;continue} // 焼きかけの餅は、ドパモードの始まりで入れ替わる
+      if(by<0&&ms>=RUSH){if(!dp)k=DK-1;else if(gold)k++;st=rushAt(s,k+1);if(st>el)break;continue} // 焼きかけの餅は、ドパモードの始まりで入れ替わる
       const kind=by<0?'burst':ms<P?'ok':'top',id=s+'_'+k,tie=ms<RUSH-CALM&&t[0]!=null&&t[1]!=null&&Math.abs(t[0]-t[1])<=TIE;let w=by;
       if(tie){const a=D.mash[0][id],c=D.mash[1][id];if((a?.done&&c?.done)||D.closed[id])w=(a?.n||0)===(c?.n||0)?by:(a?.n||0)>(c?.n||0)?0:1;else{w=-2;pend.push({id,s,k,kind,ms,at,gold})}}
-      if(w>=0){score[w]+=(gold||dp?20:kind==='top'?3:1)*(tie?2:1);if(dp)rush[w]++;else if(gold)golds[w]++;else if(kind==='top')tops[w]++}
-      last={k,by,w,kind,ms,tie,at,gold,dp};st=ms+GAP;if(dp||st>=RUSH){if(!dp)k=DK-1;st=rushAt(s,k+1)}if(st>el)break}
+      if(w>=0){score[w]+=(gold?20:kind==='top'?3:1)*(tie?2:1);if(gold)golds[w]++;else if(dp)rush[w]++;else if(kind==='top')tops[w]++}
+      last={k,by,w,kind,ms,tie,at,gold,dp};st=ms+GAP;if(dp||st>=RUSH){if(!dp)k=DK-1;else if(gold)k++;st=rushAt(s,k+1)}if(st>el)break}
     cell.push({cur,last})}
   return{score,tops,golds,rush,cell,pend:pend.sort((a,b)=>a.ms-b.ms||a.s-b.s)}}
 const clockOf=()=>D.cl?D.cl.el:T()-D.t0; // 試合の時計。つばぜり合いの間は止まる
@@ -602,7 +604,7 @@ function pick(x,y){ // 見えている餅を優先。手前（下の段）が上
 $('duelHits').addEventListener('pointerdown',e=>{if(D?.kind!=='online')return;e.preventDefault();if(D.cl)return mash(D.me);const s=pick(...spot(e));if(s>=0)grab(D.me,s)});
 addEventListener('keydown',e=>{if(!D||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.toLowerCase();if(D.cl&&D.kind==='online'&&k===' '){e.preventDefault();return mash(D.me)}for(const n of[0,1]){const s=KEYS[n].indexOf(k);if(k.length===1&&s>=0){if(D.kind==='local')grab(n,s);else grab(D.me,s)}}});
 function spriteOf(c,el){const{st,R,P,B,b}=c,t=el-st;let p=0;
-  if(c.dp)return{a:.6,b:.6,p:BEST*clamp(t/110,.01,1),hue:HUES[(c.k*3+c.s*2)%HUES.length],mood:'happy',id:c.k+.4,drop:clamp(1-t/110,0,1),scr:0,st:'burst'};
+  if(c.dp)return{a:.6,b:.6,p:BEST*clamp(t/110,.01,1),gold:c.gold,hue:c.gold?null:hueOf(c.k,c.s),mood:'happy',id:c.k+.4,drop:clamp(1-t/110,0,1),scr:0,st:'burst'};
   if(el>=P)p=1+.3*(el-P)/(B-P);else if(el>=R)p=c.gold?.95:.4+.5*(el-R)/(P-R);else if(b.fe){const u=(t-b.fe)/520;if(u>0&&u<1)p=b.fa*Math.sin(u*Math.PI)}
   return{a:clamp(.3+t/b.ripe*.35,0,.8),b:.6,p,gold:c.gold,mood:el>=P?'panic':el>=R?'happy':'flat',id:c.k+.4,drop:clamp(1-t/180,0,1),scr:0,st:'burst'}}
 function tickDuel(){
@@ -613,14 +615,14 @@ function tickDuel(){
     if(!D.rush){D.rush=T();pops=[];for(let k=0;k<4;k++)puffOf(k,14,'#ffffff');buzz([80,30,80,30,200]);speak('ドパモード！');[0,4,7,12,16,19,24].forEach((a,k)=>tone(523*2**(a/12),530*2**(a/12),.3,'square',.06,k*.055));hiss(.6,.14)}
     const k=Math.floor((el-RUSH)/105);if(k!==D.beat){D.beat=k;const f=262*2**([0,7,12,16,12,7,12,19,5,12,17,21,17,12,17,24][k%16]/12);tone(f,f,.1,'square',.028);if(k%4===0)tone(120,45,.12,'sine',.2)}}
   v.cell.forEach(({cur,last},s)=>{
-    if(cur?.gold&&el>=cur.st&&el<END&&!D.cue.gold){D.cue.gold=1;say(s,'金の餅！','#ffd166',1.3);[784,988,1175,1568].forEach((f,i)=>tone(f,f*1.01,.16,'triangle',.18,i*.08));speak('金の餅！')}
+    const gq=cur?.dp?'gold'+cur.k:'gold';if(cur?.gold&&el>=cur.st&&el<END&&!D.cue[gq]){D.cue[gq]=1;say(s,'金の餅！','#ffd166',1.3);[784,988,1175,1568].forEach((f,i)=>tone(f,f*1.01,.16,'triangle',.18,i*.08));speak('金の餅！')}
     if(cur&&!cur.dp){const id=s+'_'+cur.k;if(el>=cur.R&&!D.cue[id]){D.cue[id]=1;if(cur.P>cur.R)tone(420+s*60,700+s*60,.1,'sine',.12,0,s%2?.7:-.7)}if(el>=cur.P&&D.cue[id]===1){D.cue[id]=2;tone(900+s*90,1350+s*90,.09,'triangle',.12,0,s%2?.7:-.7);tone(900+s*90,1350+s*90,.09,'triangle',.12,.11,s%2?.7:-.7)}}
     if(!last||last.tie)return;const id=s+'_'+last.k,old=D.seen[id];if(old===last.by)return;D.seen[id]=last.by;
     const col=last.w<0?'#fff8ea':COL[sideOf(last.w)];
     if(old!=null&&old>=0&&last.by>=0&&!last.dp){pops=pops.filter(p=>p.i!==s);say(s,'先を越された！','#fff8ea',.95)}
     if(last.kind==='burst'){say(s,'破裂！','#fff8ea',1.1);puffOf(s,14,'#fffaf0');tone(300,50,.2,'square',.08);hiss(.2,.18);return}
     if(last.by!==D.me&&D.kind==='online')D.dart[last.by]={s,t:T()};
-    if(last.dp){pops=pops.filter(p=>p.i!==s);puffOf(s,10,HUES[(last.k*3+s*2)%HUES.length][4])}say(s,last.dp?'+20':last.gold?'金の餅！ +20':last.kind==='top'?'極上！ +3':'+1',col,last.dp?1.4:last.gold?1.5:last.kind==='top'?1.25:1.15);if(last.gold)puffOf(s,24,'#ffd84a');
+    if(last.dp){pops=pops.filter(p=>p.i!==s);if(!last.gold)puffOf(s,10,hueOf(last.k,s)[4])}say(s,last.gold?'金の餅！ +20':last.dp?'+3':last.kind==='top'?'極上！ +3':'+1',col,last.gold?1.5:last.kind==='top'?1.25:1.15);if(last.gold)puffOf(s,24,'#ffd84a');
     D.fly=D.fly.filter(f=>f.id!==id);D.fly.push({id,s,t:T(),m:spriteOf(last.at,last.ms)});
     const by=last.by;D.run[by]=last.ms-D.lastAt[by]<1300?D.run[by]+1:0;D.lastAt[by]=last.ms;puffOf(s,6,'#fffaf0');
     if(D.kind==='local'||by===D.me){const f=560*Math.pow(2,[0,2,4,7,9,12,14,16][Math.min(7,D.run[by])]/12);tone(f,f*1.02,.11,'triangle',.2);if(last.kind==='top')tone(f*1.5,f*1.52,.18,'triangle',.18,.07);if(D.run[by]>=2&&!last.dp)say(s,(D.run[by]+1)+'連続',col,.7)}else tone(420,280,.15,'triangle',.07)});
@@ -631,9 +633,9 @@ function finishDuel(){
   const{score,tops,golds,rush}=D.v=replay(1e9);D.ph='over';$('duelHits').classList.remove('mash');$('timeBox').classList.remove('stop');const w=score[0]===score[1]?-1:score[0]>score[1]?0:1,win=D.kind==='local'||w===D.me;
   $('duelTitle').textContent=w<0?'引き分け':D.kind==='local'?who(w)+'の勝ち！':win?'勝ち！':'負け…';
   speak(w<0?'引き分け':D.kind==='local'?who(w)+'の勝ち！':win?'あなたの勝ち！':'残念、負け');
-  const a=D.me,b=1-a;$('duelScore').textContent=`${who(a)} ${score[a]}点（極上${tops[a]}${golds[a]?'・金':''}・ドパ${rush[a]}）\n${who(b)} ${score[b]}点（極上${tops[b]}${golds[b]?'・金':''}・ドパ${rush[b]}）`;
+  const a=D.me,b=1-a;$('duelScore').textContent=`${who(a)} ${score[a]}点（極上${tops[a]}${golds[a]?'・金'+golds[a]:''}・ドパ${rush[a]}）\n${who(b)} ${score[b]}点（極上${tops[b]}${golds[b]?'・金'+golds[b]:''}・ドパ${rush[b]}）`;
   $('again').disabled=false;const sh=document.querySelector('#duelEnd .share');sh.hidden=D.kind==='local';if(!sh.hidden)shareLinks(sh,w<0?'draw':win?'win':'lose',`餅の取り合い、${score[D.me]}対${score[1-D.me]}で${w<0?'引き分け！':win?'勝ち！':'負け…'}`);$('next').hidden=$('emo').hidden=$('emoIn').hidden=D.kind==='local';$('next').className='sub';for(const b of $('emo').children){b.disabled=false;b.setAttribute('aria-pressed',false)}showEmo();$('endStatus').textContent='';
-  if(D.kind==='online'){const add=(k,v)=>{const n=(+load(k)||0)+v;save(k,n);return n};earn('ichigo',add('mochi-wins',w===D.me?1:0)>=10);earn('hishi',add('mochi-gold',golds[D.me])>=5)}
+  if(D.kind==='online'){const add=(k,v)=>{const n=(+load(k)||0)+v;save(k,n);return n};earn('ichigo',add('mochi-wins',w===D.me?1:0)>=10);earn('hishi',add('mochi-gold',golds[D.me])>=20)}
   $('duelIntro').hidden=true;$('duelEnd').hidden=false;$('duelHits').hidden=true;
   tab('duel');$('panel').hidden=false;document.body.classList.add('idle');win?tone(523,1046,.4,'triangle',.18):tone(400,200,.4,'triangle',.14)}
 function endDuel(msg){
@@ -821,7 +823,7 @@ function cpu(){
     if(over&&m?.again&&!asked){asked=true;later.length=0;Math.random()<.75?on(R(700,2400),()=>{d.again=true}):on(R(1200,3500),leave)}
     const e=k.mine.emo;if(over&&e&&e.n>heard){heard=e.n;if(Math.random()<.6)on(R(1100,2600),()=>say([[1,0],[1,0],[0,1]][e.k][Math.random()<.7?0:1]))}}};
   const think=(id,s,c)=>{ // その餅をいつ取るか。負の数は、待ちきれずのお手つき
-    if(c.dp)return c.st+R(200,520)*skill;
+    if(c.dp)return c.st+(c.gold?R(300,850):R(200,520))*skill;
     if(c.gold)return c.st+Math.max(300,R(450,850)*skill);
     const early=(c.b.fe?.13:.025)*lv.early;if(Math.random()<early)return-(c.st+(c.b.fe?c.b.fe+R(180,420):R(.55,.95)*c.b.ripe));
     const slip=Math.random()<lv.slip?R(500,1500):0; // たまに見落とす
