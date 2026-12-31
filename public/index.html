@@ -528,7 +528,7 @@ let sure=0;$('erase').onclick=async()=>{const b=$('erase');if(!sure){b.textConte
 /* ---- 対戦：餅4つを2人で取り合う。
    焼け方は種(seed)から両者が同じ計算をし、送るのは「どの餅を何ミリ秒で取ったか」だけ。
    早さは各自の端末で測って比べるので、通信の遅れは勝敗に響かない ---- */
-const VER=8; // 盤面や得点の計算を変えたら上げる。版の違う相手とは対戦しない
+const VER=9; // 盤面や得点の計算を変えたら上げる。版の違う相手とは対戦しない
 const LEAD=1500,PLAY=45000,END=LEAD+PLAY,GAP=280,HOLD=250,FLY=340,ICE_MS=1500,TIE=10,INTRO=700,MASH=3000,ENDING=1100,COL=['#8fc7ff','#ffd166'],RIM=['#2f6fb5','#d08a00'],KEYS=['qwas','iokl'],POS=['左上','右上','左下','右下'];
 let D=null,M={s:'idle'};
 const T=()=>performance.now(),self=()=>room?.peers().find(p=>p.sameTab),peer=id=>room?.peers().find(p=>p.peer===id),dz=p=>p?.presence?.duel||{};
@@ -826,7 +826,7 @@ addEventListener('pagehide',()=>{if(P)return;if(LK?.open)lostLink(LK);else if(vi
    進行(g)を決めるのは部屋を作った人(0番の席)だけ。ほかの人は届いた g のとおりに画面を切り替える。
    取った記録は各自の時計のミリ秒なので、2人の対戦と同じく通信の遅れは勝敗に響かない ---- */
 let P=null,X=null;
-const XLEAD=3000,XEND=XLEAD+45000,XRUSH=XEND-5000,XPACE=500,JOIN=100,REST=12000, // 最初の人が取ってからJOINの間に全員が同じ餅に手を出したら、つばぜり合い。次まではRESTだけあける
+const XLEAD=3000,XEND=XLEAD+45000,XRUSH=XEND-5000,XPACE=500,JOIN=70,REST=12000, // 最初の人が取ってからJOINの間に全員が同じ餅に手を出したら、つばぜり合い。次まではRESTだけあける
   PC=['#8fc7ff','#ffd166','#9be38b','#ff9fd0'];
 let partyName=load('mochi-party-name')||myName;
 const seatName=i=>{const n=P?.st[i]?.name;return typeof n==='string'&&[...n.trim()].slice(0,12).join('')||'プレイヤー'+(i+1)};
