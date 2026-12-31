@@ -1,14 +1,13 @@
 import { DurableObject } from 'cloudflare:workers';
 import { share } from './share.js';
 
-const MAX_SCORE = 900000; // 猛烈に連打して届く点より少し上。明らかな偽の記録だけはじく
 const ROOM_TTL = 60 * 60 * 1000;
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), origin = req.headers.get('origin');
-    if (url.pathname.startsWith('/s/')) return share(url, MAX_SCORE);
+    if (url.pathname.startsWith('/s/')) return share(url);
     if (origin && origin !== url.origin) return json({ error: 'origin' }, 403);
 
     const room = url.pathname.match(/^\/api\/rooms\/([A-HJ-NP-Z2-9]{6})$/);
@@ -55,7 +54,7 @@ async function scores(req, env) {
   }
   const body = await req.json().catch(() => null), name = cleanName(body?.name), best = body?.best;
   if (!name) return json({ error: 'name' }, 400);
-  if (!Number.isInteger(best) || best <= 0 || best > MAX_SCORE || best % 10) return json({ error: 'score' }, 400);
+  if (!Number.isSafeInteger(best) || best <= 0 || best % 10) return json({ error: 'score' }, 400);
   await board.record(id, name, best);
   return json({ id });
 }

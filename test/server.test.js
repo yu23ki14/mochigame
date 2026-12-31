@@ -29,7 +29,7 @@ test('ランキング: 自己ベストだけ残り、本人だけ消せる', asy
   assert.ok(!(await list()).some(r => r.id === id));
 });
 test('ランキング: 不正な記録を断る', async () => {
-  for (const b of [{ name: '', best: 100 }, { name: 'x', best: 999990 }, { name: 'x', best: 101 }, { name: 'x', best: '100' }])
+  for (const b of [{ name: '', best: 100 }, { name: 'x', best: 1e17 }, { name: 'x', best: 101 }, { name: 'x', best: '100' }])
     assert.equal((await api('PUT', tok('c'), b)).status, 400);
   assert.equal((await api('PUT', 'short', { name: 'x', best: 100 })).status, 401);
   assert.equal((await api('PUT', tok('c'), { name: 'x', best: 100 }, { origin: 'https://evil.example' })).status, 403);
@@ -94,14 +94,14 @@ function png(b) { // 壊れていないか（CRCとadler32）を確かめなが�
 }
 test('シェア: 結果ごとの題名と画像を返し、変なURLはトップへ', async () => {
   const get = p => fetch(BASE + p, { redirect: 'manual' });
-  for (const [p, title] of [['solo-59940', '59,940点・餅焼き名人'], ['solo-0', '0点・生焼け見習い'], ['solo-288880', '288,880点・餅の神'], ['win', 'オンライン対戦で勝ち！'], ['lose', '負け…'], ['draw', '引き分け']]) {
+  for (const [p, title] of [['solo-59940', '59,940点・餅焼き名人'], ['solo-0', '0点・生焼け見習い'], ['solo-288880', '288,880点・餅の神'], ['solo-7000000', '7,000,000点・餅の神'], ['solo-9000000000000000', '9,000,000,000,000,000点・餅の神'], ['win', 'オンライン対戦で勝ち！'], ['lose', '負け…'], ['draw', '引き分け']]) {
     const h = await (await get('/s/' + p)).text();
     assert.ok(h.includes('og:title" content="') && h.includes(title), p);
     assert.ok(h.includes(`/s/${p}.png?v=`) && h.includes("location.replace('/')"));
     const r = await get(`/s/${p}.png`); assert.equal(r.headers.get('content-type'), 'image/png');
     const { size, px } = png(Buffer.from(await r.arrayBuffer())); assert.deepEqual(size, [1200, 630]); assert.equal(px.length, 1201 * 630);
   }
-  for (const p of ['solo-123', 'solo-999990', 'solo-010', 'x', 'win.png/x']) {
+  for (const p of ['solo-123', 'solo-99999999999999990', 'solo-010', 'x', 'win.png/x']) {
     const r = await get('/s/' + p); assert.equal(r.status, 302); assert.equal(new URL(r.headers.get('location')).pathname, '/');
   }
 });

@@ -10,11 +10,11 @@ import draw from './share/draw.bin';
 
 const RANKS = [[0, '生焼け見習い', rank0], [3000, '七輪番', rank1], [15000, '餅奉行', rank2], [50000, '餅焼き名人', rank3], [100000, '餅の神', rank4]]; // public/index.html の RANKS と同じにする
 const DUEL = { win: ['オンライン対戦で勝ち！', win], lose: ['オンライン対戦で負け…', lose], draw: ['オンライン対戦で引き分け', draw] };
-const W = 1200, ROWS = 130, LINE = W + 1, IMAGE_VERSION = 7; // 画像を作り直したら上げる
+const W = 1200, ROWS = 130, LINE = W + 1, IMAGE_VERSION = 8; // 画像を作り直したら上げる
 
-export async function share(url, maxScore) {
-  const m = url.pathname.match(/^\/s\/(?:solo-(0|[1-9]\d{0,5})|(win|lose|draw))(\.png)?$/), score = m?.[1] && +m[1];
-  if (!m || (m[1] && (score > maxScore || score % 10))) return Response.redirect(url.origin + '/', 302);
+export async function share(url) {
+  const m = url.pathname.match(/^\/s\/(?:solo-(0|[1-9]\d{0,15})|(win|lose|draw))(\.png)?$/), score = m?.[1] && +m[1];
+  if (!m || (m[1] && (score > Number.MAX_SAFE_INTEGER || score % 10))) return Response.redirect(url.origin + '/', 302);
   const rank = m[1] && RANKS.findLast(r => score >= r[0]);
   if (m[3]) return new Response(rank ? await scoreImage(rank[2], score) : DUEL[m[2]][1], { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=604800' } });
   const title = (rank ? `${score.toLocaleString('en-US')}点・${rank[1]}` : DUEL[m[2]][0]) + '｜ドパ餅', page = url.origin + url.pathname, img = `${page}.png?v=${IMAGE_VERSION}`;
@@ -54,8 +54,13 @@ async function scoreImage(bin, score) {
   const all = new Uint8Array(bin), n = new DataView(all.buffer, all.byteOffset).getUint32(0), meta = JSON.parse(new TextDecoder().decode(all.subarray(4, 4 + n)));
   let at = 4 + n; const [top, bottom, bandZ, sheetZ] = meta.sizes.map(z => all.subarray(at, at += z));
   const [band, sheet] = await Promise.all([inflate(bandZ), inflate(sheetZ)]), text = [...score.toLocaleString('en-US') + '点'].map(c => meta.glyphs[c]);
-  let x = Math.round((W - text.reduce((s, g) => s + g[1], 0)) / 2);
-  for (const [from, w] of text) { for (let y = 0; y < ROWS; y++) band.set(sheet.subarray(y * W + from, y * W + from + w), y * LINE + 1 + x); x += w; }
+  const full = text.reduce((s, g) => s + g[1], 0), z = Math.min(1, 700 / full); // 札に入りきらない桁数は、文字を縮める
+  let x = Math.round((W - full * z) / 2);
+  for (const [from, w] of text) {
+    if (z === 1) for (let y = 0; y < ROWS; y++) band.set(sheet.subarray(y * W + from, y * W + from + w), y * LINE + 1 + x);
+    else for (let y = 0, h = Math.floor(ROWS * z), y0 = (ROWS - h) >> 1; y < h; y++) for (let i = 0, n = Math.floor(w * z); i < n; i++) band[(y + y0) * LINE + 1 + x + i] = sheet[Math.floor(y / z) * W + from + Math.floor(i / z)];
+    x += Math.floor(w * z);
+  }
   const raw = new Uint8Array(band.length + 5 * Math.ceil(band.length / 65535)); let o = 0;
   for (let i = 0; i < band.length; i += 65535) { const p = band.subarray(i, i + 65535), l = p.length; raw.set([0, l & 255, l >> 8, ~l & 255, ~l >> 8 & 255], o); raw.set(p, o + 5); o += l + 5; }
   const sum = new Uint8Array(4); new DataView(sum.buffer).setUint32(0, join(join(meta.top, adler(band), band.length), meta.bot, meta.botLen));
