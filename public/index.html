@@ -528,7 +528,7 @@ let sure=0;$('erase').onclick=async()=>{const b=$('erase');if(!sure){b.textConte
 /* ---- 対戦：餅4つを2人で取り合う。
    焼け方は種(seed)から両者が同じ計算をし、送るのは「どの餅を何ミリ秒で取ったか」だけ。
    早さは各自の端末で測って比べるので、通信の遅れは勝敗に響かない ---- */
-const VER=6; // 盤面や得点の計算を変えたら上げる。版の違う相手とは対戦しない
+const VER=7; // 盤面や得点の計算を変えたら上げる。版の違う相手とは対戦しない
 const LEAD=1500,PLAY=45000,END=LEAD+PLAY,GAP=280,HOLD=250,FLY=340,ICE_MS=1500,TIE=10,INTRO=700,MASH=3000,ENDING=1100,COL=['#8fc7ff','#ffd166'],RIM=['#2f6fb5','#d08a00'],KEYS=['qwas','iokl'],POS=['左上','右上','左下','右下'];
 let D=null,M={s:'idle'};
 const T=()=>performance.now(),self=()=>room?.peers().find(p=>p.sameTab),peer=id=>room?.peers().find(p=>p.peer===id),dz=p=>p?.presence?.duel||{};
@@ -620,13 +620,19 @@ function spriteOf(c,el){const{st,R,P,B,b}=c,t=el-st;let p=0;
   if(c.dp)return{a:.6,b:.6,p:BEST*clamp(t/110,.01,1),gold:c.gold,hue:c.gold?null:hueOf(c.k,c.s),mood:'happy',id:c.k+.4,drop:clamp(1-t/110,0,1),scr:0,st:'burst'};
   if(el>=P)p=1+.3*(el-P)/(B-P);else if(el>=R)p=c.gold?.95:.4+.5*(el-R)/(P-R);else if(b.fe){const u=(t-b.fe)/520;if(u>0&&u<1)p=b.fa*Math.sin(u*Math.PI)}
   return{a:clamp(.3+t/b.ripe*.35,0,.8),b:.6,p,gold:c.gold,mood:el>=P?'panic':el>=R?'happy':'flat',id:c.k+.4,drop:clamp(1-t/180,0,1),scr:0,st:'burst'}}
+function rushSound(o,u,n){ // ドパモードの始まりの合図と伴奏。oはrushとbeatを持つ試合
+  if(!o.rush){o.rush=T();pops=[];for(let k=0;k<n;k++)puffOf(k,14,'#ffffff');buzz([80,30,80,30,200]);speak('ドパモード！');[0,4,7,12,16,19,24].forEach((a,k)=>tone(523*2**(a/12),530*2**(a/12),.3,'square',.06,k*.055));hiss(.6,.14)}
+  const k=Math.floor(u/105);if(k!==o.beat){o.beat=k;const f=262*2**([0,7,12,16,12,7,12,19,5,12,17,21,17,12,17,24][k%16]/12);tone(f,f,.1,'square',.028);if(k%4===0)tone(120,45,.12,'sine',.2)}}
+function rushFrame(W,H,n,at,y,s){ // にじ色の枠と「ドパモード！」
+  const h=calm?45:n*.12%360,g=c.createLinearGradient(0,0,W,H);for(let k=0;k<=6;k++)g.addColorStop(k/6,`hsl(${(h+k*60)%360} 95% 62%)`);c.strokeStyle=g;c.lineWidth=12;c.strokeRect(5,5,W-10,H-10);
+  const u=(n-at)/1000,q=clamp(s*.42,26,72)*(calm?1:1+.9*Math.max(0,1-u/.16));if(u<1.1){c.globalAlpha=clamp((1.1-u)*4,0,1);big('ドパモード！',W/2,Math.max(q*1.1,y),q,'#ff9fd0',W-24);c.globalAlpha=1}}
+const tally=(win,gold)=>{const add=(k,v)=>{const n=(+load(k)||0)+v;save(k,n);return n};earn('ichigo',add('mochi-wins',win?1:0)>=10);earn('hishi',add('mochi-gold',gold)>=20)}; // バッジのための通算
 function tickDuel(){
   if(D?.ph!=='play')return;if(D.cl)clashTick();const el=clockOf(),v=D.v=replay(el);
   if(D.kind==='local')for(const b of $('duelHits').children)b.classList.toggle('ice',frozen(+b.dataset.i,el));
   if(!D.cl&&v.pend.length){clash(v.pend[0]);return}
   if(el>=RUSH&&el<END){
-    if(!D.rush){D.rush=T();pops=[];for(let k=0;k<4;k++)puffOf(k,14,'#ffffff');buzz([80,30,80,30,200]);speak('ドパモード！');[0,4,7,12,16,19,24].forEach((a,k)=>tone(523*2**(a/12),530*2**(a/12),.3,'square',.06,k*.055));hiss(.6,.14)}
-    const k=Math.floor((el-RUSH)/105);if(k!==D.beat){D.beat=k;const f=262*2**([0,7,12,16,12,7,12,19,5,12,17,21,17,12,17,24][k%16]/12);tone(f,f,.1,'square',.028);if(k%4===0)tone(120,45,.12,'sine',.2)}}
+    rushSound(D,el-RUSH,4)}
   v.cell.forEach(({cur,last},s)=>{
     const gq=cur?.dp?'gold'+cur.k:'gold';if(cur?.gold&&el>=cur.st&&el<END&&!D.cue[gq]){D.cue[gq]=1;say(s,'金の餅！','#ffd166',1.3);[784,988,1175,1568].forEach((f,i)=>tone(f,f*1.01,.16,'triangle',.18,i*.08));speak('金の餅！')}
     if(cur&&!cur.dp){const id=s+'_'+cur.k;if(el>=cur.R&&!D.cue[id]){D.cue[id]=1;if(cur.P>cur.R)tone(420+s*60,700+s*60,.1,'sine',.12,0,s%2?.7:-.7)}if(el>=cur.P&&D.cue[id]===1){D.cue[id]=2;tone(900+s*90,1350+s*90,.09,'triangle',.12,0,s%2?.7:-.7);tone(900+s*90,1350+s*90,.09,'triangle',.12,.11,s%2?.7:-.7)}}
@@ -648,7 +654,7 @@ function finishDuel(){
   speak(w<0?'引き分け':D.kind!=='online'?who(w)+'の勝ち！':win?'あなたの勝ち！':'残念、負け');
   const a=D.me,b=1-a;$('duelScore').textContent=`${who(a)} ${score[a]}点（極上${tops[a]}${golds[a]?'・金'+golds[a]:''}・ドパ${rush[a]}）\n${who(b)} ${score[b]}点（極上${tops[b]}${golds[b]?'・金'+golds[b]:''}・ドパ${rush[b]}）`;
   $('again').disabled=false;const sh=document.querySelector('#duelEnd .share');sh.hidden=D.kind==='local';if(!sh.hidden)shareLinks(sh,w<0?'draw':win?'win':'lose',`餅の取り合い、${score[D.me]}対${score[1-D.me]}で${w<0?'引き分け！':win?'勝ち！':'負け…'}`);$('next').hidden=$('emo').hidden=$('emoIn').hidden=D.kind==='local';$('next').className='sub';for(const b of $('emo').children){b.disabled=false;b.setAttribute('aria-pressed',false)}showEmo();$('endStatus').textContent='';
-  if(D.kind==='online'){const add=(k,v)=>{const n=(+load(k)||0)+v;save(k,n);return n};earn('ichigo',add('mochi-wins',w===D.me?1:0)>=10);earn('hishi',add('mochi-gold',golds[D.me])>=20)}
+  if(D.kind==='online')tally(w===D.me,golds[D.me]);
   if(P){D.doneAt=T();win?tone(523,1046,.4,'triangle',.18):tone(400,200,.4,'triangle',.14);return} // 友達の部屋では、結果の画面は全員そろって出す
   $('duelIntro').hidden=true;$('duelEnd').hidden=false;$('duelHits').hidden=true;
   tab('duel');$('panel').hidden=false;document.body.classList.add('idle');win?tone(523,1046,.4,'triangle',.18):tone(400,200,.4,'triangle',.14)}
@@ -758,11 +764,10 @@ function drawDuel(){
   for(const i of[0,1])if(frozen(i,el)&&D.ph==='play'&&!D.cl){const k=sideOf(i),left=(D.ice[i]-el)/ICE_MS,me=D.kind==='online'&&i===D.me,sh=n-(D.shiver||0)<160&&!calm?Math.sin(n/12)*4:0;
     if(me){ice(cx-s*1.05,cy-s*1.05,s*2.1,s*2.1,s*.16,.5);big('フリーズ！',cx+sh,cy,clamp(s*.42,26,64),'#e8f8ff',W-24);bar(cx-s*.7,cy+s*.22,s*1.4,s*.1,left)}
     else{const y=local?py-pad/2-14:py;if(!local)ice(px[k]-ps*.95,py-ps*.5,ps*1.9,ps,ps*.45,.6);big('フリーズ！',px[k],local?y-clamp(ps*.14,20,34)*1.25:y+ps*.08,clamp(ps*.22,15,34),'#e8f8ff',W*.44);if(!local)bar(px[k]-ps*.5,py+ps*.2,ps,ps*.09,left)}}
-  if(hot2){const h=calm?45:n*.12%360,g=c.createLinearGradient(0,0,W,H);for(let k=0;k<=6;k++)g.addColorStop(k/6,`hsl(${(h+k*60)%360} 95% 62%)`);c.strokeStyle=g;c.lineWidth=12;c.strokeRect(5,5,W-10,H-10);
-    const u=(n-D.rush)/1000,q=clamp(s*.42,26,72)*(calm?1:1+.9*Math.max(0,1-u/.16));if(u<1.1){c.globalAlpha=clamp((1.1-u)*4,0,1);big('ドパモード！',cx,Math.max(q*1.1,cy-s*1.02),q,'#ff9fd0',W-24);c.globalAlpha=1}}
+  if(hot2)rushFrame(W,H,n,D.rush,cy-s*1.02,s);
   if(D.cl)drawClash(n);
   const z=clamp(s*.34,22,54),ty=cy-s*.1;
-  if(D.ph==='wait')big(P?'決勝！ '+who(0)+' 対 '+who(1):LK?.random?'相手が見つかりました！':'つながりました',cx,ty,z,'#fff8ea',W-24);
+  if(D.ph==='wait')big(P?who(0)+' 対 '+who(1):LK?.random?'相手が見つかりました！':'つながりました',cx,ty,z,'#fff8ea',W-24);
   else if(D.ph==='play'&&el<LEAD){big('かまえて…',cx,ty,z*1.1,'#fff8ea',W-24);big('笑ったら取る',cx,ty+z,z*.65,'#ffd166',W-24)}
   else if(P&&D.ph==='over'){const w=champ();big(w===D.me&&D.kind==='online'?'優勝！':who(w)+'の優勝！',cx,ty,z*1.4,'#ffd166',W-24)}
   else if(D.ph==='play'&&el>=END)big('そこまで！',cx,ty,z*1.2,'#ffd166',W-24);
@@ -816,12 +821,13 @@ async function signal(k,m){if(!window.RTCPeerConnection)return;
   else if(m.d?.type==='answer'&&k.role==='host')await k.pc?.setRemoteDescription(m.d)}
 addEventListener('pagehide',()=>{if(P)return;if(LK?.open)lostLink(LK);else if(view){dropLink();showLink('')}});
 
-/* ---- 友達と2〜4人：ビリ抜け。
-   3人以上なら15秒ずつ焼き、一番点の低い人が抜ける。残り2人は、いつもの対戦がそのまま決勝になる。抜けた人は観戦。
+/* ---- 友達と2〜4人。
+   3人以上なら、網6か所を全員で45秒とり合う。2人なら、いつもの対戦をそのまま使う。
    進行(g)を決めるのは部屋を作った人(0番の席)だけ。ほかの人は届いた g のとおりに画面を切り替える。
    取った記録は各自の時計のミリ秒なので、2人の対戦と同じく通信の遅れは勝敗に響かない ---- */
 let P=null,X=null;
-const XLEAD=3000,XEND=XLEAD+15000,PC=['#8fc7ff','#ffd166','#9be38b','#ff9fd0'];
+const XLEAD=3000,XEND=XLEAD+45000,XRUSH=XEND-5000,XPACE=500,JOIN=GAP,REST=12000, // 最初の人が取ってからJOINの間に全員が同じ餅に手を出したら、つばぜり合い。次まではRESTだけあける
+  PC=['#8fc7ff','#ffd166','#9be38b','#ff9fd0'];
 let partyName=load('mochi-party-name')||myName;
 const seatName=i=>{const n=P?.st[i]?.name;return typeof n==='string'&&[...n.trim()].slice(0,12).join('')||'プレイヤー'+(i+1)};
 const here=i=>!!P.ids[i]&&P.st[i]?.v===VER,crew=()=>[0,1,2,3].filter(here);
@@ -860,102 +866,134 @@ function kickoff(){const a=crew();if(P?.me!==0||a.length<2)return;lead({ph:a.len
 $('kick').onclick=$('p-again').onclick=()=>{wake();kickoff()};$('p-room').onclick=()=>showLink('host');$('p-leave').onclick=()=>endDuel();
 function follow(g){ // g は「いまの場面」。番号が進んだときだけ切り替える
   if(!P||P.g?.n===g.n||!Array.isArray(g.alive)||!Array.isArray(g.names))return;P.g=g;
-  if(g.ph==='play')openX(g);else if(g.ph==='cut'){if(X)cutX(g)}else if(g.ph==='final')openFinal(g);else if(g.ph==='over')showPodium(g)}
+  if(g.ph==='play')openX(g);else if(g.ph==='final')openFinal(g);else if(g.ph==='over')showPodium(g)}
 const lostSeat=i=>P.ids[i]===null||P.ids[i]===undefined||!!P.away[i]&&T()-P.away[i]>7000; // 抜けた人、または7秒もどらない人
 function partyTick(){
   if(P.me>0&&P.away[0]&&T()-P.away[0]>9000)return partyLost('部屋を作った人が抜けました');
   const g=P.g;if(P.me!==0||!g)return;const base={names:g.names,alive:g.alive,out:g.out},gone=g.alive.filter(lostSeat),left=g.alive.filter(i=>!gone.includes(i));
   if(g.ph==='play'&&X){
-    if(left.length<2)return lead({ph:'over',...base,out:[...g.out,...gone],alive:left});
-    const el=T()-X.t0,done=left.every(i=>i===P.me?el>=XEND:P.st[i].tap?.r===g.n&&P.st[i].tap.fin);
-    if(el>XEND+(done?500:4500)){const v=replayX(1e9),cut=gone.length?gone:[standing(v).at(-1)];lead({ph:'cut',...base,cut,score:v.score,alive:g.alive.filter(i=>!cut.includes(i)),out:[...g.out,...cut]});P.next=T()+3400}}
-  else if(g.ph==='cut'&&T()>P.next){if(left.length<2)return lead({ph:'over',...base,alive:left,out:[...g.out,...gone]});lead({ph:left.length>2?'play':'final',...base,alive:left,out:[...g.out,...gone],seed:newSeed()})}
+    const el=clockX(),v=replayX(X.cl?el:1e9),order=()=>{const r=standing(v);return[...r.filter(i=>left.includes(i)),...r.filter(i=>gone.includes(i))]},over=()=>{const r=order();lead({ph:'over',...base,alive:[r[0]],out:r.slice(1).reverse(),score:v.score,golds:v.golds})};
+    if(left.length<2)return over();
+    const done=left.every(i=>i===P.me?X.fin:P.st[i].tap?.r===g.n&&P.st[i].tap.fin);
+    if(!X.cl&&!v.pend.length&&el>XEND+(done?1300:4500))over()}
   else if(g.ph==='final'&&D){
     if(gone.length)return lead({ph:'over',...base,alive:left,out:[...g.out,...gone]});
-    if(D.ph==='over'&&T()-D.doneAt>2200){const w=champ();lead({ph:'over',...base,alive:[g.alive[w]],out:[...g.out,g.alive[1-w]],score:D.v.score})}}}
+    if(D.ph==='over'&&T()-D.doneAt>2200){const w=champ();lead({ph:'over',...base,alive:[g.alive[w]],out:[g.alive[1-w]],score:[0,1,2,3].map(i=>D.v.score[g.alive.indexOf(i)]??0)})}}}
 const champ=()=>{const v=D.v,k=v.score[1]-v.score[0]||v.golds[1]-v.golds[0]||v.tops[1]-v.tops[0];return k>0?1:k<0?0:D.seed&1}; // 決勝は引き分けなし。金、極上の順で決める
 
-/* 15秒の回 */
+/* 3〜4人の試合 */
 function stage(){ // 試合の画面に切り替える
   if(G.mode==='play'){bank(false);submit(G.score);document.body.classList.remove('solo')}hush();showLink('');D=null;X=null;M={s:'idle'};room=null;G=fresh('duel');parts=[];pops=[];
   $('panel').hidden=$('hits').hidden=true;$('duelHits').hidden=$('partyHits').hidden=$('partyEnd').hidden=$('duelEnd').hidden=true;$('duelHits').classList.remove('mash');$('timeBox').classList.remove('stop','hurry');document.body.classList.remove('idle');document.body.classList.add('duel')}
 function openX(g){
-  stage();P.mine.duel=null;X={g,alive:g.alive.slice(),seed:g.seed,t0:T(),ph:'play',mine:Array.from({length:6},()=>({})),ice:-1,seen:{},cue:{},fly:[],rings:[],dart:[],told:0,W:0};
+  stage();P.mine.duel=null;X={g,alive:g.alive.slice(),seed:g.seed,t0:T(),mine:Array.from({length:6},()=>({})),mash:{},closed:{},ties:[],cl:null,ice:-1,seen:{},cue:{},fly:[],rings:[],dart:[],told:0,rush:0,beat:-1,W:0};
   const h=$('partyHits');h.textContent='';
   if(g.alive.includes(P.me)){h.hidden=false;for(let s=0;s<6;s++){const b=document.createElement('button');b.setAttribute('aria-label',(s+1)+'番の餅を取る（'+(s+1)+'キー）');b.onclick=e=>{if(!e.detail)grabX(s)};h.append(b)}}
-  pubX();speak(g.alive.length+'人。ビリが抜けます')}
-function pubX(){if(X?.g.alive.includes(P.me))sayParty({tap:{r:X.g.n,fin:!!X.fin,ice:Math.round(X.ice),k:X.mine.flatMap((o,s)=>Object.entries(o).map(([k,ms])=>[s,+k,ms]))}})}
-function takesX(i){if(i===P.me)return X.mine;const t=P.st[i]?.tap,m=Array.from({length:6},()=>({}));if(t?.r===X.g.n&&Array.isArray(t.k))for(const x of t.k.slice(0,200))if(Array.isArray(x)&&m[x[0]]&&Number.isInteger(x[1])&&x[1]>=0&&x[1]<99&&Number.isFinite(x[2]))m[x[0]][x[1]]=x[2];return m}
-const iceX=i=>i===P.me?X.ice:P.st[i]?.tap?.r===X.g.n?num(P.st[i].tap.ice,-1):-1;
-function replayX(el){ // 全員の記録から、いまの盤面と得点を組み立てる。同じ餅は早いほうの勝ち
-  const score=[0,0,0,0],tops=[0,0,0,0],at=[0,0,0,0],cell=[],tk=X.alive.map(i=>[i,takesX(i)]);
-  for(let s=0;s<6;s++){let st=XLEAD+bake(X.seed,s,0).wait,cur=null,last=null;
-    for(let k=0;k<99&&st<XEND;k++){const b=bake(X.seed,s,k+5),R=st+b.ripe,P1=st+b.top,B=st+b.burst,a={k,s,st,R,P:P1,B,b};let by=-1,ms=B;
-      for(const[i,t]of tk){const v=t[s][k];if(v!=null&&v>=st&&v<=XEND&&(v<ms||v===ms&&by>=0&&(i+k+s)%4<(by+k+s)%4)){by=i;ms=v}}
+  pubX();speak(g.alive.length+'人で勝負！')}
+const clockX=()=>X.cl?X.cl.el:T()-X.t0; // つばぜり合いの間は止まる
+function pubX(){if(X?.g.alive.includes(P.me))sayParty({tap:{r:X.g.n,fin:!!X.fin,ice:Math.round(X.ice),k:X.mine.flatMap((o,s)=>Object.entries(o).map(([k,ms])=>[s,+k,ms])),m:Object.entries(X.mash).map(([id,m])=>[...id.split('_').map(Number),m.n,!!m.done]),ties:P.me===0?X.ties:undefined}})}
+const tiesX=()=>{const t=P.st[0]?.tap;return P.me===0?X.ties:t?.r===X.g.n&&Array.isArray(t.ties)?t.ties:[]}; // どの餅をつばぜり合いにするかは、部屋を作った人の画面が決める
+function hearX(i){ // i番の席の人の記録。takesが取った時刻、mashが連打の数
+  if(i===P.me)return{takes:X.mine,mash:X.mash};const t=P.st[i]?.tap,takes=Array.from({length:6},()=>({})),mash={},ok=x=>Array.isArray(x)&&takes[x[0]]&&Number.isInteger(x[1])&&x[1]>=0&&x[1]<99&&Number.isFinite(x[2]);
+  if(t?.r===X.g.n){if(Array.isArray(t.k))for(const x of t.k.slice(0,300))if(ok(x))takes[x[0]][x[1]]=x[2];if(Array.isArray(t.m))for(const x of t.m.slice(0,99))if(ok(x))mash[x[0]+'_'+x[1]]={n:clamp(Math.floor(x[2]),0,150),done:x[3]===true}}
+  return{takes,mash}}
+const TURN6=[0,3,1,4,2,5],rushAtX=(s,k)=>XRUSH+TURN6[s]*XPACE/6+(k-DK)*XPACE;
+const goldX=seed=>{const r=rng(seed^0x5bd1e995);r();return{s:Math.floor(r()*6),from:XLEAD+8000+r()*22000,rush:[6,22,38].map(n=>n+Math.floor(r()*9))}}; // ふだんの金1つと、ドパモード中の金3つ
+function replayX(el){ // 全員の記録から、いまの盤面と得点を組み立てる。同じ餅は早いほうの勝ち。全員が重なったら連打で決める
+  const zero=()=>[0,0,0,0],score=zero(),tops=zero(),golds=zero(),at=zero(),cell=[],pend=[],G1=goldX(X.seed),ties=tiesX(),ready=[],who4=X.alive.map(i=>[i,hearX(i)]);
+  for(let s=0;s<6;s++){let st=XLEAD+bake(X.seed,s,0).wait,cur=null,last=null,gilt=false;
+    for(let k=0;k<99&&st<XEND;k++){const dp=k>=DK,gold=dp?G1.rush.includes(TURN6[s]+(k-DK)*6):!gilt&&s===G1.s&&st>=G1.from,b=dp||gold?GOLD:bake(X.seed,s,k),R=dp?st:st+b.ripe,P1=dp?st:st+b.top,B=dp?st+XPACE*(gold?2:1):Math.min(XRUSH,st+b.burst),a={k,s,st,R,P:P1,B,b,gold,dp};if(gold&&!dp)gilt=true;let by=-1,ms=B;
+      for(const[i,h]of who4){const v=h.takes[s][k];if(v!=null&&v>=st&&v<=XEND&&(v<ms||v===ms&&by>=0&&(i+k+s)%4<(by+k+s)%4)){by=i;ms=v}}
       if(ms>el||(by<0&&B>XEND)){cur=a;break}
-      const kind=by<0?'burst':ms<P1?'ok':'top';if(by>=0){score[by]+=kind==='top'?3:1;if(kind==='top')tops[by]++;at[by]=Math.max(at[by],ms)}
-      last={k,by,kind,ms,at:a};st=ms+GAP;if(st>el)break}
+      if(by<0&&ms>=XRUSH){if(!dp)k=DK-1;else if(gold)k++;st=rushAtX(s,k+1);if(st>el)break;continue}
+      const kind=by<0?'burst':ms<P1?'ok':'top',id=s+'_'+k,near=by<0?[]:who4.filter(([,h])=>h.takes[s][k]<=ms+JOIN).map(([i])=>i),all=!dp&&by>=0&&ms<XRUSH-CALM&&X.alive.every(i=>near.includes(i)||lostSeat(i))&&near.length>1,tie=by>=0&&ties.includes(id);let w=by;if(all&&!tie)ready.push({id,ms});
+      if(tie){const n=i=>who4.find(x=>x[0]===i)[1].mash[id];if(X.closed[id]||X.alive.every(i=>n(i)?.done||lostSeat(i)))w=X.alive.reduce((a,i)=>{const d=(n(i)?.n||0)-(n(a)?.n||0);return d>0||!d&&i===by?i:a});else{w=-2;pend.push({id,s,k,kind,ms,at:a,gold})}}
+      if(w>=0){score[w]+=(gold?20:kind==='top'?3:1)*(tie?2:1);if(gold)golds[w]++;else if(kind==='top'&&!dp)tops[w]++;at[w]=Math.max(at[w],ms)}
+      last={k,by,w,kind,ms,tie,near,at:a,gold,dp};st=ms+GAP;if(dp||st>=XRUSH){if(!dp)k=DK-1;else if(gold)k++;st=rushAtX(s,k+1)}if(st>el)break}
     cell.push({cur,last})}
-  return{score,tops,at,cell}}
-const standing=v=>X.alive.slice().sort((a,b)=>v.score[b]-v.score[a]||v.tops[b]-v.tops[a]||v.at[a]-v.at[b]||(a+X.seed)%4-(b+X.seed)%4); // 同点なら極上の数、それも同じなら先にその点に届いた人が上
+  return{score,tops,golds,at,cell,ready,pend:pend.sort((a,b)=>a.ms-b.ms||a.s-b.s)}}
+const standing=v=>X.alive.slice().sort((a,b)=>v.score[b]-v.score[a]||v.golds[b]-v.golds[a]||v.tops[b]-v.tops[a]||v.at[a]-v.at[b]||(a+X.seed)%4-(b+X.seed)%4); // 同点なら金、極上の数、それも同じなら先にその点に届いた人が上
 function geoX(){
-  const{W,H}=L,wide=W>H*1.1,cols=wide?3:2,rows=6/cols,top=wide?66:84,s=Math.max(20,Math.min((H-top-12)/(rows+.95),W/(cols+.55),180)), // 始まった直後は、まだ画面が広がりきっていない
+  const{W,H}=L,wide=W>H*1.1,cols=wide?3:2,rows=6/cols,top=wide?74:92,s=Math.max(20,Math.min((H-top-12)/(rows+.95),W/(cols+.55),180)), // 始まった直後は、まだ画面が広がりきっていない
     gx=W/2-cols*s/2,gy=top+(H-top-rows*s-s*.9)/2+s*.42;
-  Object.assign(X,{W,H,s,cols,rows,gx,gy,at:i=>[gx+(i%cols+.5)*s,gy+(Math.floor(i/cols)+.5)*s],chip:i=>[(X.alive.indexOf(i)+.5)*W/X.alive.length,top/2]});
+  Object.assign(X,{W,H,s,cols,rows,gx,gy,at:i=>[gx+(i%cols+.5)*s,gy+(Math.floor(i/cols)+.5)*s],chip:i=>[12+(X.alive.indexOf(i)+.5)*(W-24)/X.alive.length,top/2+8]});
   [...$('partyHits').children].forEach((b,i)=>{const[x,y]=X.at(i);b.style.cssText=`left:${x-s/2+2}px;top:${y-s/2+2}px;width:${s-4}px;height:${s-4}px`})}
-function pickX(x,y){const el=T()-X.t0,cell=replayX(el).cell;for(let s=5;s>=0;s--){const k=cell[s].cur;if(k&&el>=k.R&&onDome(x,y,X.at(s),X.s,spriteOf(k,el).p))return s}
+function pickX(x,y){const el=clockX(),cell=replayX(el).cell;for(let s=5;s>=0;s--){const k=cell[s].cur;if(k&&el>=k.R&&onDome(x,y,X.at(s),X.s,spriteOf(k,el).p))return s}
   let best=-1,d=X.s*.95;for(let s=0;s<6;s++){const[a,b]=X.at(s),h=Math.hypot(x-a,y-b);if(h<d){d=h;best=s}}return best}
-$('partyHits').addEventListener('pointerdown',e=>{if(!X)return;e.preventDefault();const s=pickX(...spot(e));if(s>=0)grabX(s)});
-addEventListener('keydown',e=>{if(!X||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;const s='123456'.indexOf(e.key);if(e.key.length===1&&s>=0)grabX(s)});
+$('partyHits').addEventListener('pointerdown',e=>{if(!X)return;e.preventDefault();if(X.cl)return mashX();const s=pickX(...spot(e));if(s>=0)grabX(s)});
+addEventListener('keydown',e=>{if(!X||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;const s='123456'.indexOf(e.key);if(X.cl&&e.key===' '){e.preventDefault();return mashX()}if(e.key.length===1&&s>=0)grabX(s)});
+const icedX=el=>el<X.ice&&el<XRUSH;
 function grabX(s){
-  if(X?.ph!=='play'||!X.alive.includes(P.me))return;const el=T()-X.t0;if(el>XEND)return;
-  if(el<X.ice){tone(1900,1500,.05,'square',.04);X.shiver=T();return}
-  X.rings.push({i:P.me,s,t:T()});const{cur}=replayX(el).cell[s];
-  if(!cur||el<cur.st+HOLD||X.mine[s][cur.k]!=null){tone(150,110,.05,'sine',.1);return}
+  if(!X?.alive.includes(P.me))return;if(X.cl)return mashX();const el=clockX();if(el>XEND)return;
+  if(icedX(el)){tone(1900,1500,.05,'square',.04);X.shiver=T();return}
+  X.rings.push({i:P.me,s,t:T()});const{cur,last}=replayX(el).cell[s];
+  if(!cur&&last&&last.by>=0&&!last.dp&&last.by!==P.me&&X.mine[s][last.k]==null&&el<=last.ms+JOIN&&el>=last.ms){X.mine[s][last.k]=Math.round(el*10)/10;tickX();pubX();return} // 取られた直後でも、手を出せば重なりに数える
+  if(!cur||el<cur.st+(cur.dp?0:HOLD)||X.mine[s][cur.k]!=null){tone(150,110,.05,'sine',.1);return}
   if(el<cur.R){X.ice=el+ICE_MS;say(s,'お手つき！','#fff8ea',1.15);puffOf(s,8,'#bfe9ff');tone(1500,300,.35,'triangle',.18);speak('お手つき！')}
   else X.mine[s][cur.k]=Math.round(el*10)/10;
   tickX();pubX()}
+/* 全員のつばぜり合い：時計を止めて連打。一番多い人が2倍の点をとる */
+function mashX(){const u=T()-X.cl.t;if(u<INTRO||u>INTRO+MASH||!X.alive.includes(P.me))return;const m=X.mash[X.cl.id]??={n:0,done:false};m.n++;tone(320+m.n*16,380+m.n*18,.06,'triangle',.09);pubX()}
+function clashX(){
+  const k=X.cl,u=T()-k.t,n=i=>hearX(i).mash[k.id];
+  if(!k.sent&&u>=INTRO+MASH){k.sent=true;if(X.alive.includes(P.me)){(X.mash[k.id]??={n:0}).done=true;pubX()}}
+  if(!k.res&&k.sent&&(X.alive.every(i=>n(i)?.done||lostSeat(i))||u>INTRO+MASH+3000)){X.closed[k.id]=true;k.res=T();k.w=replayX(k.el).cell[k.s].last?.w;if(!(k.w>=0))k.w=X.alive[0];k.pt=(k.gold?20:k.kind==='top'?3:1)*2;X.seen[k.id]=k.w;
+    const me=k.w===P.me;me?[523,659,784,1046].forEach((f,i)=>tone(f,f*1.01,.14,'triangle',.18,i*.07)):tone(420,200,.4,'triangle',.12);speak((me?'あなた':X.g.names[k.w])+'の勝ち！ 2倍！')}
+  if(k.res&&T()-k.res>ENDING){X.t0=T()-k.el;X.cl=null;$('timeBox').classList.remove('stop')}}
 function tickX(){
-  if(X?.ph!=='play')return;const el=T()-X.t0,v=X.v=replayX(el);
+  if(!X||P?.g?.ph!=='play')return;if(X.cl)clashX();const el=clockX(),v=X.v=replayX(el);
+  if(P.me===0&&!X.cl&&el<XRUSH-200){const r=v.ready.filter(o=>el-o.ms<900&&o.ms>=(X.lastTie??-1e9)+REST).sort((a,b)=>a.ms-b.ms)[0];if(r){X.lastTie=r.ms;X.ties.push(r.id);pubX();return tickX()}}
+  if(!X.cl&&v.pend.length){const p=v.pend[0];X.cl={...p,el,t:T(),res:0};pops=[];X.rings=[];X.fly=X.fly.filter(f=>f.id!==p.id);tone(1200,300,.25,'square',.12);tone(1700,500,.3,'sawtooth',.08,.06);speak('全員つばぜり合い！ 連打！');$('timeBox').classList.add('stop');return}
   for(const[k,at]of[[3,0],[2,1000],[1,2000]])if(el>=at&&el<at+900&&X.told!==k){X.told=k;tone(520,520,.1,'square',.08)}
   if(el>=XLEAD&&X.told===1){X.told=9;tone(1040,1040,.25,'square',.09)}
-  if(el>=XEND-5000&&X.told===9){X.told=10;speak('あと5秒')}
+  if(el>=XEND-10000&&X.told===9){X.told=10;speak('もうすぐドパモード')}
+  if(el>=XRUSH&&el<XEND)rushSound(X,el-XRUSH,6);
   v.cell.forEach(({cur,last},s)=>{
-    if(cur&&el>=cur.P&&X.cue[s]!==cur.k){X.cue[s]=cur.k;tone(900+s*70,1350+s*70,.09,'triangle',.1)}
-    if(!last)return;const id=s+'_'+last.k,old=X.seen[id];if(old===last.by)return;X.seen[id]=last.by;
+    if(cur?.gold&&el<XEND&&!X.cue['g'+cur.k]){X.cue['g'+cur.k]=1;say(s,'金の餅！','#ffd166',1.3);[784,988,1175,1568].forEach((f,i)=>tone(f,f*1.01,.16,'triangle',.18,i*.08));speak('金の餅！')}
+    if(cur&&!cur.dp&&el>=cur.P&&X.cue[s]!==cur.k){X.cue[s]=cur.k;tone(900+s*70,1350+s*70,.09,'triangle',.1)}
+    if(!last)return;const id=s+'_'+last.k,old=X.seen[id];
+    if(last.tie||old===last.by)return;X.seen[id]=last.by;
     if(last.kind==='burst'){puffOf(s,14,'#fffaf0');tone(300,50,.2,'square',.06);return}
     if(old!=null)pops=pops.filter(p=>p.i!==s);
-    if(old===P.me)say(s,'先を越された！','#fff8ea',.95);X.dart=X.dart.filter(d=>d.id!==id);X.dart.push({id,i:last.by,s,t:T()});
-    X.fly=X.fly.filter(f=>f.id!==id);X.fly.push({id,s,i:last.by,t:T(),m:spriteOf(last.at,last.ms)});puffOf(s,6,'#fffaf0');
-    say(s,last.kind==='top'?'極上！ +3':'+1',PC[last.by],last.kind==='top'?1.25:1.1);last.by===P.me?tone(last.kind==='top'?840:620,last.kind==='top'?860:640,.12,'triangle',.2):tone(420,280,.12,'triangle',.05)});
+    if(old===P.me&&!last.dp)say(s,'先を越された！','#fff8ea',.95);if(last.dp)pops=pops.filter(p=>p.i!==s);X.dart=X.dart.filter(d=>d.id!==id);X.dart.push({id,i:last.by,s,t:T()});
+    X.fly=X.fly.filter(f=>f.id!==id);X.fly.push({id,s,i:last.by,t:T(),m:spriteOf(last.at,last.ms)});puffOf(s,last.gold?24:6,last.gold?'#ffd84a':last.dp?hueOf(last.k,s)[4]:'#fffaf0');
+    say(s,last.gold?'金の餅！ +20':last.dp?'+3':last.kind==='top'?'極上！ +3':'+1',PC[last.by],last.gold?1.2:last.kind==='top'?1.25:1.1);last.by===P.me?tone(last.kind==='top'?840:620,last.kind==='top'?860:640,.12,'triangle',.2):tone(420,280,.12,'triangle',.05)});
   if(el>=XEND&&!X.fin){X.fin=true;pubX()}}
-function cutX(g){X.ph='cut';X.cut=g;X.cutAt=T();$('partyHits').hidden=true;const me=g.cut.includes(P.me);
-  speak(g.cut.map(i=>g.names[i]).join('と')+'、抜け！');me?tone(400,120,.6,'sawtooth',.1):tone(523,1046,.4,'triangle',.16)}
 function drawX(){
-  if(X.W!==L.W||X.H!==L.H||X.n!==X.alive.length){X.n=X.alive.length;geoX()}
-  const{W,H,s,cols,rows,gx,gy,at,chip}=X,n=T(),el=n-X.t0,v=X.v||replayX(el),mine=X.alive.includes(P.me),rank=standing(v),last=rank.at(-1),live=X.ph==='play'&&el>=XLEAD,worry=live&&mine&&last===P.me;
-  backdrop('party'+X.n,()=>{c.fillStyle=L.wave;c.fillRect(0,0,W,H);brazier(gx,gy,cols*s,rows*s,s,G.heat,at)});
-  const cw=W/X.n-8,ch=cols===3?54:70;
-  for(const i of X.alive){const[x,y]=chip(i),b=live&&i===last,out=X.cut?.cut.includes(i),sc=X.ph==='cut'?X.cut.score[i]:Math.max(0,v.score[i]);
-    c.globalAlpha=out?.45:1;c.fillStyle=b||out?'#6e130b':'#33170fe0';rr(c,x-cw/2,y-ch/2,cw,ch,14);c.fill();c.strokeStyle=PC[i];c.lineWidth=i===P.me?4:2;c.stroke();
-    big(i===P.me?'あなた':X.g.names[i],x,y-ch*.16,15,PC[i],cw-12);big(sc+'点',x,y+ch*.3,ch*.4,'#fff8ea',cw-12);c.globalAlpha=1;
-    if(b)big('ビリ',x+cw/2-20,y-ch/2+(calm?13:13+Math.sin(n/120)*2),17,'#ff8a5c',60)}
-  if(X.ph==='play')v.cell.forEach(({cur,last},i)=>{const[x,y]=at(i);if(cur&&el>=cur.st)mochi(c,x,y+s*.03,s,spriteOf(cur,Math.min(el,XEND)));else if(last?.kind==='burst'){const u=(el-last.ms)/GAP;if(u<1)mess(c,x,y,s,{st:'burst',scr:u*3,id:last.k+.4})}});
+  if(X.W!==L.W||X.H!==L.H)geoX();
+  const{W,H,s,cols,rows,gx,gy,at,chip}=X,n=T(),el=clockX(),v=X.v||replayX(el),mine=X.alive.includes(P.me),top=standing(v)[0],hot3=el>=XRUSH&&el<XEND,cx=W/2,cy=gy+rows*s/2;
+  if(hot3)candyLand(cx,cy,Math.hypot(W,H));
+  backdrop('party'+hot3,()=>{if(hot3)c.clearRect(0,0,W,H);else{c.fillStyle=L.wave;c.fillRect(0,0,W,H)}brazier(gx,gy,cols*s,rows*s,s,G.heat,at)});
+  const cw=(W-24)/X.alive.length-6,ch=cols===3?54:70;
+  for(const i of X.alive){const[x,y]=chip(i);c.globalAlpha=lostSeat(i)?.45:1;c.fillStyle='#33170fe0';rr(c,x-cw/2,y-ch/2,cw,ch,14);c.fill();c.strokeStyle=PC[i];c.lineWidth=i===P.me?4:2;c.stroke();
+    big(i===P.me?'あなた':X.g.names[i],x,y-ch*.16,15,PC[i],cw-12);big(v.score[i]+'点',x,y+ch*.3,ch*.4,'#fff8ea',cw-12);c.globalAlpha=1;
+    if(i===top&&v.score[i]>0)big('1位',x+cw/2-18,y-ch/2+13,16,'#ffd166',60)}
+  v.cell.forEach(({cur,last},i)=>{const[x,y]=at(i);if(cur&&el>=cur.st&&el<XEND)mochi(c,x,y+s*.03,s,spriteOf(cur,el));else if(last?.kind==='burst'){const u=(el-last.ms)/GAP;if(u<1)mess(c,x,y,s,{st:'burst',scr:u*3,id:last.k+.4})}});
   X.fly=X.fly.filter(f=>n-f.t<FLY);for(const f of X.fly){const u=(n-f.t)/FLY,e=u*(2-u),[x,y]=at(f.s),[a,b]=chip(f.i);mochi(c,x+(a-x)*e,y+(b-y)*e,s*(1-.65*e),f.m,false)}
   X.rings=X.rings.filter(o=>n-o.t<260);for(const o of X.rings){const u=(n-o.t)/260,[x,y]=at(o.s);c.globalAlpha=1-u;c.strokeStyle=PC[o.i];c.lineWidth=s*.07*(1-u*.6);c.beginPath();c.arc(x,y,s*(.3+u*.28),0,7);c.stroke();c.globalAlpha=1}
   X.dart=X.dart.filter(d=>n-d.t<220);for(const d of X.dart){const[x,y]=at(d.s),r=X.alive.indexOf(d.i)%2?1:-1,u=(n-d.t)/220;c.globalAlpha=1-u*u;sticks(x+r*s*(.18+u*.7),y+s*.05,r,s*.8,PC[d.i],.5);c.globalAlpha=1}
   effects(at,s,W);
-  if(worry){c.strokeStyle=`rgba(255,60,30,${calm?.7:.55+.35*Math.sin(n/160)})`;c.lineWidth=14;c.strokeRect(5,5,W-10,H-10)} // いま自分がビリ
-  if(X.ph==='play'&&mine&&el<X.ice){const left=(X.ice-el)/ICE_MS,sh=n-(X.shiver||0)<160&&!calm?Math.sin(n/12)*4:0;ice(gx-s*.05,gy-s*.05,cols*s+s*.1,rows*s+s*.1,s*.16,.5);big('フリーズ！',W/2+sh,gy+rows*s/2,clamp(s*.42,26,64),'#e8f8ff',W-24);bar(W/2-s*.7,gy+rows*s/2+s*.22,s*1.4,s*.1,left)}
-  const z=clamp(s*.38,24,58),cy=gy+rows*s/2;
-  if(X.ph==='cut'){const g=X.cut,me=g.cut.includes(P.me),q=(n-X.cutAt)/1000,f=calm?1:1+.8*Math.max(0,1-q/.18);c.fillStyle='#2a0a05c8';c.fillRect(0,cy-z*2.4,W,z*4.4);
-    big(me?'ここまで…':g.cut.map(i=>g.names[i]).join('・')+' 抜け！',W/2,cy-z*.6,z*1.25*f,me?'#e8f8ff':'#ff8a5c',W-24);big(me?'つづきは観戦':g.alive.includes(P.me)?(g.alive.length>2?'セーフ！ 残り'+g.alive.length+'人':'セーフ！ 次は決勝！'):g.alive.length>2?'残り'+g.alive.length+'人':'次は決勝！',W/2,cy+z*.8,z*.75,'#ffd166',W-24)}
-  else if(el<XLEAD){const k=Math.ceil((XLEAD-el)/1000);big('ビリが抜ける！',W/2,cy-z*.5,z*1.1,'#ffd166',W-24);big(String(k),W/2,cy+z*1.3,z*1.7,'#fff8ea',W)}
-  else if(el>=XEND)big('そこまで！',W/2,cy,z*1.3,'#ffd166',W-24);
-  if(!mine)big('観戦中',W/2,H-14,18,'#fff8ea',W);
-  const left=X.ph==='cut'?0:Math.ceil(clamp(XEND-Math.max(el,XLEAD),0,15000)/1000);if($('time').textContent!=left){$('time').textContent=left;$('timeBox').classList.toggle('hurry',left<=5)}shown=''}
+  if(mine&&icedX(el)&&!X.cl){const left=(X.ice-el)/ICE_MS,sh=n-(X.shiver||0)<160&&!calm?Math.sin(n/12)*4:0;ice(gx-s*.05,gy-s*.05,cols*s+s*.1,rows*s+s*.1,s*.16,.5);big('フリーズ！',cx+sh,cy,clamp(s*.42,26,64),'#e8f8ff',W-24);bar(cx-s*.7,cy+s*.22,s*1.4,s*.1,left)}
+  if(hot3&&X.rush)rushFrame(W,H,n,X.rush,gy-s*.02,s);
+  const z=clamp(s*.38,24,58);
+  if(X.cl)drawClashX(n,z);
+  else if(el<XLEAD){big('かまえて…',cx,cy-z*.5,z*1.1,'#ffd166',W-24);big(String(Math.ceil((XLEAD-el)/1000)),cx,cy+z*1.3,z*1.7,'#fff8ea',W)}
+  else if(el>=XEND)big('そこまで！',cx,cy,z*1.3,'#ffd166',W-24);
+  if(!mine)big('観戦中',cx,H-14,18,'#fff8ea',W);
+  const left=Math.ceil(clamp(XEND-Math.max(el,XLEAD),0,45000)/1000);if($('time').textContent!=left){$('time').textContent=left;$('timeBox').classList.toggle('hurry',left<=10)}shown=''}
+function drawClashX(n,z){
+  const{W,H}=X;z=Math.min(z,H*.075);const k=X.cl,u=n-k.t,go=u>=INTRO&&u<INTRO+MASH,cx=W/2,ms=Math.min(H*.22,W*.45),cy=Math.max(H*.34,z*3+ms*.65),fl=c.createRadialGradient(cx,cy,0,cx,cy,Math.max(W,H)*.75),cnt=X.alive.map(i=>hearX(i).mash[k.id]?.n||0),max=Math.max(12,...cnt),mx=W-24;
+  fl.addColorStop(0,'#5a1208ee');fl.addColorStop(1,'#1c0603f4');c.fillStyle=fl;c.fillRect(0,0,W,H);
+  mochi(c,cx+(go&&!calm?Math.sin(n/28)*ms*.04:0),cy+ms*.25,ms,{a:.6,b:.6,p:.7,mood:'panic',gold:k.gold},false);
+  if(k.res){big((k.w===P.me?'あなた':X.g.names[k.w])+'の勝ち！',cx,z*1.4,z*1.15,PC[k.w],mx);big('2倍で +'+k.pt,cx,z*2.6,z*.8,'#ffd166',mx)}
+  else if(u<INTRO)big('全員つばぜり合い！',cx,z*1.8,z*1.2*(1+Math.max(0,1-u/200)*.8),'#ffd166',mx);
+  else if(go){big('連打！',cx,z*1.5,z*(1.35+(calm?0:.12*Math.sin(n/45))),'#ffd166',mx);big(((INTRO+MASH-u)/1000).toFixed(1),cx,z*2.6,z*.75,'#fff8ea',mx)}
+  else big('判定中…',cx,z*1.6,z,'#fff8ea',mx);
+  const w=Math.min(W-40,520),x=cx-w/2,h=Math.min(H*.42/X.alive.length,54),y0=H*.55;
+  X.alive.forEach((i,q)=>{const y=y0+q*h,b=h*.36;c.fillStyle='#fff8ea33';rr(c,x,y+h*.46,w,b,b/2);c.fill();c.fillStyle=PC[i];rr(c,x,y+h*.46,Math.max(b,w*cnt[q]/max),b,b/2);c.fill();
+    c.textAlign='left';c.font=`${h*.32}px ${POP}`;c.fillText(i===P.me?'あなた':X.g.names[i],x,y+h*.36);c.textAlign='right';c.fillStyle='#fff8ea';c.fillText(String(cnt[q]),x+w,y+h*.36)})}
 
-/* 決勝：残った2人は、部屋の通信の上に2人用の通信(room)をかぶせて、いつもの対戦をする。ほかの人は2人の記録を受け取って観戦する */
+/* 2人のとき：部屋の通信の上に2人用の通信(room)をかぶせて、いつもの対戦をする。途中から部屋に来た人は、2人の記録を受け取って観戦する */
 function openFinal(g){
   stage();const[a,b]=g.alive,k=g.alive.indexOf(P.me),nm=i=>g.names[i];P.mine.duel=null;
   if(k<0){openDuel('watch',0);D.names=[nm(a),nm(b)];spectate();return}
@@ -967,11 +1005,12 @@ function spectate(){const g=P.g,d=g.alive.map(i=>P.st[i].duel?.n===g.n?P.st[i].d
   if(q&&num(q.r)>D.r&&Number.isFinite(q.seed))begin(q.r,q.seed);
   if(D.ph==='play'){d.forEach((x,i)=>{if(x?.tap?.r===D.r&&Array.isArray(x.tap.k))hearTap(i,x.tap)});if(d.every(x=>x?.tap?.r===D.r&&x.tap.fin))D.oppFin=D.r}}
 function showPodium(g){
+  const ended=!!X;
   M={s:'idle'};room=null;D=X=null;P.mine.duel=P.mine.tap=null;G=fresh('demo');parts=[];pops=[];fly=[];showLink('');document.body.classList.remove('duel');document.body.classList.add('idle');$('duelHits').classList.remove('mash');$('timeBox').classList.remove('stop','hurry');
   $('hits').hidden=false;$('duelHits').hidden=$('partyHits').hidden=$('duelIntro').hidden=true;
-  const rank=[...g.alive,...g.out.slice().reverse()],me=rank.indexOf(P.me),e=$('podium');e.textContent='';
+  const rank=[...g.alive,...g.out.slice().reverse()],me=rank.indexOf(P.me),e=$('podium');e.textContent='';if(ended&&me>=0&&g.golds)tally(me===0,num(g.golds[P.me]));
   $('partyTitle').textContent=me===0?'優勝！':me<0?g.names[rank[0]]+'の優勝！':(me+1)+'位';
-  rank.forEach((i,k)=>{const li=document.createElement('li'),b=document.createElement('b');b.textContent=k+1+'位';if(i===P.me)li.className='me';li.append(b,g.names[i]+(i===P.me?'（あなた）':''));e.append(li)});
+  rank.forEach((i,k)=>{const li=document.createElement('li'),b=document.createElement('b');b.textContent=k+1+'位';if(i===P.me)li.className='me';li.append(b,g.names[i]+(i===P.me?'（あなた）':'')+(Array.isArray(g.score)?'　'+num(g.score[i])+'点':''));e.append(li)});
   const sh=$('partyEnd').querySelector('.share');if(!sh.firstChild)for(const a of document.querySelectorAll('#duelEnd .share a'))sh.append(a.cloneNode(true));sh.hidden=me<0;if(me>=0)shareLinks(sh,me?'lose':'win',`${rank.length}人の餅の取り合いで${me?me+1+'位…':'優勝！'}`);
   $('partyEnd').hidden=false;$('duelEnd').hidden=true;drawCrew();tab('duel');$('panel').hidden=false;$('panel').scrollTop=0;me===0?tone(523,1046,.4,'triangle',.18):tone(400,300,.3,'triangle',.12);speak($('partyTitle').textContent)}
 /* だれかと対戦：待合室で相手を待ち、番号をもらったら同じ部屋へ入る */
@@ -1030,7 +1069,7 @@ function answer(code){wake();showLink('make');openParty('join',code)}
 function linkFail(why){dropLink();showLink('fail');if(why)linkNote(why)}
 function showLink(v){view=v;const on=!!v,host=v==='host';$('linkView').hidden=!on;$('duelIntro').hidden=on||!$('duelEnd').hidden||!$('partyEnd').hidden;if(!on)return;tab('duel');
   $('linkTitle').textContent=VIEW[v][0];$('copy').hidden=$('roomCode').hidden=!host;$('copy').textContent='招待リンクをコピー';$('roomCode').textContent=host?P.code:'';for(const k of['crew','partyName'])$(k).hidden=!P||!(host||v==='guest');$('kick').hidden=!host;$('partyEnd').hidden=true;$('joinForm').hidden=!host&&v!=='fail';$('accept').hidden=v!=='invited';$('waitSolo').hidden=v!=='find';$('retry').hidden=v!=='fail';
-  linkNote({host:'3人以上なら、15秒ごとにビリが抜けて、残り2人で決勝。',fail:'通信を確かめて、もう一度試してください。'}[v]||'');
+  linkNote({host:'全員が同じ餅に重なったら、連打勝負！ 勝てば2倍。',fail:'通信を確かめて、もう一度試してください。'}[v]||'');
   const q=$('qr');q.textContent='';q.hidden=!host;if(host)drawQR(q,P.out);if(P)drawCrew();$('roomInput').value='';$('panel').scrollTop=0}
 function drawQR(box,text){const q=QR.encode(text),n=q.length,z=6,e=document.createElement('canvas');e.width=e.height=n*z;const g=e.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,e.width,e.height);g.fillStyle='#000';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q[y][x])g.fillRect(x*z,y*z,z,z);e.setAttribute('role','img');e.setAttribute('aria-label','招待リンクのQRコード');box.append(e)}
 $('accept').onclick=()=>answer(invited);$('waitSolo').onclick=()=>{wake();start()};$('retry').onclick=()=>invite();$('back').onclick=()=>{dropLink();showLink('');status()};
