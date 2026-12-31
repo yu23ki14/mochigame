@@ -139,7 +139,7 @@ body:not(.duel) #quit,body.duel .num:not(#timeBox){display:none}
         <li><canvas></canvas><span><b>返す</b>茶色で押す</span></li>
         <li><canvas></canvas><span><b>取る</b>ふくらむほど<wbr>高得点</span></li>
       </ol>
-      <p class="note"><b>ふくらんだ餅5個で確変、得点2倍！<br>さらに5個でドパモード、得点3倍！</b><br>焦げた餅は3回押してどける。</p>
+      <p class="note"><b>ふくらんだ餅5個で確変、得点2倍！<br>さらに5個でドパモード、得点3倍！<br>極上を取ると、時間が0.3秒のびる</b><br>焦げた餅は3回押してどける。</p>
     </div>
     <div id="result" hidden aria-live="polite">
       <div id="line"></div><p id="rank"></p><div id="place"></div><div id="tally"></div>
@@ -204,9 +204,9 @@ const R=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),PO
 const load=k=>{try{return localStorage.getItem(k)}catch{return null}},save=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
 
 /* ---- ルールの数字 ---- */
-const TIME=60, DONE=.55, OVER=.85, SHAKE=.3;      // 焼き色 0〜1。DONEで片面完成、OVERを過ぎると焦げ気味、1で黒焦げ
+const TIME=60,PLUS=.3, DONE=.55, OVER=.85, SHAKE=.3;      // 焼き色 0〜1。DONEで片面完成、OVERを過ぎると焦げ気味、1で黒焦げ
 const BROWN=.11, PUFF=.38, HEATS=[.7,.85,1,1,1.3,1.6], SHIFT=12;
-const RANKS=[[0,'生焼け見習い'],[3000,'七輪番'],[10000,'餅奉行'],[30000,'餅焼き名人'],[60000,'餅の神']];
+const RANKS=[[0,'生焼け見習い'],[3000,'七輪番'],[15000,'餅奉行'],[50000,'餅焼き名人'],[100000,'餅の神']];
 
 const FEVER=8,MORE=6,CHARGE=5; // 確変：ふくらんだ餅を5個取ると突入し8秒。取るたびにのび、切れるときも半々で6秒のびる（2回まで）。失敗しても数は減らない
 const DOPA=5,DOPA_T=10; // ドパモード：確変中にふくらんだ餅を5個（次の確変に持ち越す）取ると突入。得点3倍で、置いた瞬間に極上までふくらみ、破裂せず待つ。取るたびに時間がのびる（のび方はだんだん短くなる）
@@ -270,7 +270,8 @@ function take(i,s){
   const m=1+Math.min(10,Math.max(0,G.streak-1))*.1,pt=Math.round((40+150*p+(top?80:0))*(burnt?.7:1)*m*lucky/10)*10;
   G.score+=pt;G.ok++;if(top)G.best++;if(wild)pops=pops.filter(q=>q.i!==i); // 連打で文字が重ならないように
   say(i,(top?'極上！':p>=.75?'ぷっくり':p>=.35?'まあまあ':'まだ固い')+' +'+pt,top?'#ffd166':'#fff8ea',(top?1.3:1)*(lucky>1?1.2:1));
-  if(G.streak>2)say(i,G.streak+'連続 ×'+(m*lucky).toFixed(1),hot(G.streak),Math.min(.98,.72+G.streak*.02));if(p>=.75&&G.mode==='play')puffOf(i,4+Math.min(14,G.streak),hot(G.streak));
+  if(top&&G.mode==='play'){G.t+=PLUS;if(!calm)$('time').animate([{transform:'scale(1.35)',color:'#ffd166'},{transform:'none'}],250)} // 極上を取るたびに残り時間がのびる
+  const plus=top?' +'+PLUS+'秒':'';if(G.streak>2||top)say(i,(G.streak>2?G.streak+'連続 ×'+(m*lucky).toFixed(1):'')+plus,hot(G.streak),Math.min(.98,.72+G.streak*.02));if(p>=.75&&G.mode==='play')puffOf(i,4+Math.min(14,G.streak),hot(G.streak));
   if(wild){puffOf(i,top?26:16,s.hue?.[4]||'#ffd166');puffOf(i,8,'#ffffff');G.ring={i,t:clock,col:s.hue?.[4]||'#ffd166'};G.quake=Math.max(G.quake,top?.6:.35);buzz(top?30:15)}
   fly.push({i,t:0,s:{...s}});if(G.slots[i]===s)G.slots[i]=null;
   if(top){tone(660,680,.12,'triangle',.18);tone(880,900,.12,'triangle',.18,.08);tone(1320,1330,.2,'triangle',.18,.16)}else{const f=440*2**(SCALE[Math.min(SCALE.length-1,G.streak)]/12);tone(f,f*1.25,.14,'triangle',.16)}}
@@ -289,14 +290,14 @@ function step(dt){
     if(!w&&s.p){tone(240,420,.3,'sine',.08);label(i)}
     if(s.p>=s.lim)spoil(i,s,'burst');else if(s.a>=1)spoil(i,s,'burnt');
     else if(s.a>DONE&&Math.random()<dt*(calm?1:s.a>OVER?9:4))parts.push({i,x:R(-.25,.25),y:-.05,vx:R(-.05,.05),vy:R(-.5,-.3),r:R(.04,.08),t:0,d:1,col:s.a>OVER?'#4a3f3b':'#ffffff',soft:1})});
-  if(G.mode==='play'){if(G.t>10&&G.t-dt<=10)speak('あと10秒');G.t-=dt;if(G.t<=0){G.t=0;finish()}}}
+  if(G.mode==='play'){if(!G.warned&&G.t-dt<=10){G.warned=true;speak('あと10秒')};G.t-=dt;if(G.t<=0){G.t=0;finish()}}}
 function bot(skill){G.slots.forEach((s,i)=>{if(!s){if(Math.random()<.03)tap(i)}else if(s.st!=='cook'){if(Math.random()<.06)tap(i)}else if(s.p>0){if(s.p>s.lim-R(.02,skill))tap(i)}else if(s.a>.66&&s.b<DONE)tap(i)})}
 $('redo').onclick=()=>{wake();if(G.mode==='play')start()};
 addEventListener('keydown',e=>{if(G.mode==='play'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&e.key.toLowerCase()==='r')start()});
 function start(){if(view==='find')soloT||=T()+10000;else if(view){dropLink();showLink('')}stopWaiting();hush();document.body.classList.add('solo');G=fresh('play');parts=[];pops=[];fly=[];$('panel').hidden=true;document.body.classList.remove('idle');for(let i=0;i<6;i++)label(i);hits.children[0].focus({preventScroll:true})}
 function bank(full){ // 記録を残す。fullは60秒焼ききったとき。返すのはこれまでの自己ベスト
   const old=+load('mochi-best')||0,sum=(+load('mochi-total')||0)+G.ok;if(G.score>old)save('mochi-best',G.score);save('mochi-total',sum);
-  earn('maru',sum>=100);earn('isobe',G.best>=30);earn('kinako',G.score>=20000);earn('ankoro',G.score>=50000);earn('sakura',G.run>=40);earn('yomogi',full&&!G.bad&&G.ok>=20);earn('mame',sum>=1000);return old}
+  earn('maru',sum>=100);earn('isobe',G.best>=30);earn('kinako',G.score>=30000);earn('ankoro',G.score>=80000);earn('sakura',G.run>=40);earn('yomogi',full&&!G.bad&&G.ok>=20);earn('mame',sum>=1000);return old}
 function shareLinks(box,path,text){ // Facebookは本文を入れられないので、中身はリンク先の画像と題名で伝える
   const url=location.origin+'/s/'+path,tag='ドパ餅',q=o=>new URLSearchParams(o);
   box.querySelector('.x').href='https://x.com/intent/post?'+q({text,url,hashtags:tag});box.querySelector('.fb').href='https://www.facebook.com/sharer/sharer.php?'+q({u:url,hashtag:'#'+tag})}
@@ -307,7 +308,7 @@ function finish(){
   $('line').textContent=G.score.toLocaleString()+'点'+(rec?'　自己ベスト更新':'　自己ベスト '+old.toLocaleString()+'点');
   $('rank').textContent=RANKS.filter(r=>G.score>=r[0]).pop()[1];
   $('tally').innerHTML=[['極上',G.best],['連続',G.run],['確変',G.fevers],['ドパ',G.dopas]].map(r=>`<span>${r[0]}<b>${r[1]}</b></span>`).join('');
-  shareLinks(document.querySelector('#result .share'),'solo-'+G.score,`60秒で餅を焼いて${G.score.toLocaleString()}点！ 称号は「${$('rank').textContent}」`);
+  shareLinks(document.querySelector('#result .share'),'solo-'+G.score,`餅を焼いて${G.score.toLocaleString()}点！ 称号は「${$('rank').textContent}」`);
   $('go').textContent='もう一回';
   submit(Math.max(G.score,old));
   setTimeout(()=>{if(G.mode!=='end')return;tab('solo');$('panel').hidden=false;document.body.classList.add('idle')},700)}
@@ -455,7 +456,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;clock+=dt
   guideTick();hud();G.mode!=='play'&&!$('v-duel').hidden?drawDemo():draw();requestAnimationFrame(frame)}
 
 /* ---- もちバッジ。集めたものはこのブラウザに残る ---- */
-const BADGES=[['maru','まるもち','ひとりで合計100個取る','mochi-total',100],['isobe','いそべもち','ひとりで1回に極上を30個'],['kinako','きなこもち','ひとりで20,000点'],['ankoro','あんころもち','ひとりで50,000点'],['sakura','さくらもち','ぷっくり以上を40連続'],
+const BADGES=[['maru','まるもち','ひとりで合計100個取る','mochi-total',100],['isobe','いそべもち','ひとりで1回に極上を30個'],['kinako','きなこもち','ひとりで30,000点'],['ankoro','あんころもち','ひとりで80,000点'],['sakura','さくらもち','ぷっくり以上を40連続'],
   ['yomogi','よもぎもち','失敗なしで60秒、20個以上'],['mame','まめもち','ひとりで合計1,000個取る','mochi-total',1000],['ichigo','いちご大福','オンライン対戦で10勝','mochi-wins',10],['hishi','ひしもち','オンラインで金の餅を5個','mochi-gold',5],['kagami','かがみもち','ほかの9種類を全部集める']];
 let owned={},toasts=[],toastEnd=0;try{owned=JSON.parse(load('mochi-badges'))||{}}catch{}
 function badgeArt(k,id,lit){ // 100×100の座標で描く。まだのものは影だけ
@@ -477,7 +478,7 @@ function badgeArt(k,id,lit){ // 100×100の座標で描く。まだのものは�
 function drawBadges(){const ol=$('badges');ol.textContent='';for(const[id,name,rule,key,goal]of BADGES){const how=rule+(key&&!owned[id]?`（${Math.min(goal,+load(key)||0)}/${goal}）`:'');const li=document.createElement('li'),s=document.createElement('span'),b=document.createElement('b'),k=document.createElement('canvas');k.setAttribute('aria-hidden','true');if(owned[id])li.className='got';b.textContent=name;s.append(b,how);li.append(badgeArt(k,id,!!owned[id]),s);li.setAttribute('aria-label',name+'（'+(owned[id]?'獲得ずみ':'まだ')+'）'+how);ol.append(li)}
   const n=BADGES.filter(b=>owned[b[0]]).length;$('badgeNote').textContent=n===BADGES.length?'全部あつまりました！':`10種類のうち ${n}種類。このブラウザに残ります。`}
 function earn(id,ok){if(!ok||owned[id])return;owned[id]=Date.now();save('mochi-badges',JSON.stringify(owned));toasts.push(id);$('dot').hidden=false;drawBadges();earn('kagami',BADGES.every(b=>b[0]==='kagami'||owned[b[0]]))}
-function initBadges(){const b=+load('mochi-best')||0;earn('maru',+load('mochi-total')>=100);earn('kinako',b>=20000);earn('ankoro',b>=50000);drawBadges() // 前の自己ベストのぶん
+function initBadges(){const b=+load('mochi-best')||0;earn('maru',+load('mochi-total')>=100);earn('kinako',b>=30000);earn('ankoro',b>=80000);drawBadges() // 前の自己ベストのぶん
   setInterval(()=>{const e=$('toast');if(T()<toastEnd)return;e.hidden=true;if(!toasts.length||$('panel').hidden)return; // 遊んでいる間は出さない
     const id=toasts.shift(),t=document.createElement('span'),n=document.createElement('b');n.textContent=BADGES.find(b=>b[0]===id)[1];t.append('バッジ獲得！',n);e.replaceChildren(badgeArt(document.createElement('canvas'),id,true),t);e.hidden=false;toastEnd=T()+3000;tone(784,790,.12,'triangle',.16);tone(1046,1050,.2,'triangle',.16,.1)},300)}
 

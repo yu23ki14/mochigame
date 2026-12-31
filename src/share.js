@@ -8,9 +8,9 @@ import win from './share/win.bin';
 import lose from './share/lose.bin';
 import draw from './share/draw.bin';
 
-const RANKS = [[0, '生焼け見習い', rank0], [3000, '七輪番', rank1], [10000, '餅奉行', rank2], [30000, '餅焼き名人', rank3], [60000, '餅の神', rank4]]; // public/index.html の RANKS と同じにする
+const RANKS = [[0, '生焼け見習い', rank0], [3000, '七輪番', rank1], [15000, '餅奉行', rank2], [50000, '餅焼き名人', rank3], [100000, '餅の神', rank4]]; // public/index.html の RANKS と同じにする
 const DUEL = { win: ['オンライン対戦で勝ち！', win], lose: ['オンライン対戦で負け…', lose], draw: ['オンライン対戦で引き分け', draw] };
-const W = 1200, ROWS = 130, LINE = W + 1, IMAGE_VERSION = 6; // 画像を作り直したら上げる
+const W = 1200, ROWS = 130, LINE = W + 1, IMAGE_VERSION = 7; // 画像を作り直したら上げる
 
 export async function share(url, maxScore) {
   const m = url.pathname.match(/^\/s\/(?:solo-(0|[1-9]\d{0,5})|(win|lose|draw))(\.png)?$/), score = m?.[1] && +m[1];
@@ -23,9 +23,9 @@ export async function share(url, maxScore) {
 <html lang="ja"><head><meta charset="utf-8"><title>${title}</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="description" content="ふくらんだら、取る！ 60秒で餅を焼いて勝負。無料ですぐ遊べます。">
+<meta name="description" content="ふくらんだら、取る！ 餅を焼いて勝負。無料ですぐ遊べます。">
 <meta property="og:title" content="${title}">
-<meta property="og:description" content="ふくらんだら、取る！ 60秒で餅を焼いて勝負。無料ですぐ遊べます。">
+<meta property="og:description" content="ふくらんだら、取る！ 餅を焼いて勝負。無料ですぐ遊べます。">
 <meta property="og:type" content="website"><meta property="og:site_name" content="ドパ餅"><meta property="og:locale" content="ja_JP">
 <meta property="og:url" content="${page}">
 <meta property="og:image" content="${img}"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${title}">
