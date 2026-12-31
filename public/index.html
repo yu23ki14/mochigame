@@ -244,8 +244,8 @@ function fever(more){
   [0,4,7,12,16,19,24].forEach((a,k)=>tone(392*2**(a/12),396*2**(a/12),.22,'square',.07,k*.07));hiss(.5,.14)}
 /* ドパモード */
 /* 爆弾餅：ドパモード中、餅を置くとたまに出る。押すとドパモードが終わる。放っておけば消える。
-   連打の勢いだけで爆発しないよう、出てすぐ(SAFE秒)は押しても何も起きない。長く続くほど出やすい */
-const SAFE=.45,FUSE=2.2,bombRate=()=>G.slots.filter(s=>s?.bomb).length>1||G.ext<4?0:Math.min(.3,.06+.01*G.ext+.03*(G.dopas-1));
+   連打の勢いだけで爆発しないよう、出てすぐ(SAFE秒)は押しても何も起きない。長く続くほど出やすいが、同時に出るのは1つだけ */
+const SAFE=.45,FUSE=2.2,bombRate=()=>G.slots.some(s=>s?.bomb)||G.ext<4?0:Math.min(.3,.06+.01*G.ext+.03*(G.dopas-1));
 const bomb=()=>({st:'cook',bomb:true,age:0,a:1,b:1,p:.01,lim:9,flip:0,drop:1,id:Math.random(),mood:'angry',hue:['#5a0f14','#7d1a1a','#ff9b80','#e02a1c','#8a0f10','#2a0505']});
 function boom(i){
   G.dopa=false;G.fever=0;G.charge=0;G.streak=0;G.bad++;G.booms++;pops=[];G.ring={i,t:clock,col:'#ff5a3c'};
