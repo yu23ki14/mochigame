@@ -212,7 +212,7 @@ const FEVER=8,MORE=6,CHARGE=5; // 確変：ふくらんだ餅を5個取ると突
 const DOPA=5,DOPA_T=10; // ドパモード：確変中にふくらんだ餅を5個（次の確変に持ち越す）取ると突入。得点3倍で、置いた瞬間に極上までふくらみ、破裂せず待つ。取るたびに時間がのびる（のび方はだんだん短くなる）
 const HUES=[['#f7bdd1','#ffeaf1','#fff7fa','#ffb6d0','#ff7dab','#b93f70'],['#bfe0f7','#e9f6ff','#f8fdff','#a9dcff','#62b4f5','#2c74b3'],['#c4ecc9','#ecfbee','#f9fffa','#aeedb8','#66cf7c','#2f8a47'],['#f9e2a0','#fff7d9','#fffdf2','#ffe57f','#ffc531','#b07a00'],['#d9c6f7','#f3ecff','#fcfaff','#d2b8ff','#a77df0','#6a42b3']];
 const shuffle=a=>a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(v=>v[1]);
-const fresh=mode=>{const h=shuffle(HEATS);return{mode,t:TIME,score:0,streak:0,run:0,fever:0,charge:0,luck:0,fevers:0,heap:0,dopa:false,dopas:0,booms:0,ext:0,ring:null,beat:0,quake:0,flash:0,ban:null,plate:0,best:0,ok:0,bad:0,slots:Array(6).fill(null),heat:h,goal:[...h],shift:SHIFT}};
+const fresh=mode=>{const h=shuffle(HEATS);return{mode,t:TIME,score:0,streak:0,run:0,fever:0,charge:0,luck:0,fevers:0,heap:0,dopa:false,dopas:0,booms:0,lull:0,ext:0,ring:null,beat:0,quake:0,flash:0,ban:null,plate:0,best:0,ok:0,bad:0,slots:Array(6).fill(null),heat:h,goal:[...h],shift:SHIFT}};
 let G=fresh('demo'),parts=[],pops=[],fly=[],clock=0,L={};
 
 /* ---- 音 ---- */
@@ -244,8 +244,8 @@ function fever(more){
   [0,4,7,12,16,19,24].forEach((a,k)=>tone(392*2**(a/12),396*2**(a/12),.22,'square',.07,k*.07));hiss(.5,.14)}
 /* ドパモード */
 /* 爆弾餅：ドパモード中、餅を置くとたまに出る。押すとドパモードが終わる。放っておけば消える。
-   連打の勢いだけで爆発しないよう、出てすぐ(SAFE秒)は押しても何も起きない。長く続くほど出やすいが、同時に出るのは1つだけ */
-const SAFE=.7,FUSE=2.2,bombRate=()=>G.slots.some(s=>s?.bomb)||G.ext<4?0:Math.min(.3,.06+.01*G.ext+.03*(G.dopas-1));
+   連打の勢いだけで爆発しないよう、出てすぐ(SAFE秒)は押しても何も起きない。長く続くほど出やすいが、同時に出るのは1つだけで、消えてから3〜5秒は次が出ない */
+const SAFE=.7,FUSE=2.2,bombRate=()=>G.lull>0||G.slots.some(s=>s?.bomb)||G.ext<4?0:Math.min(.3,.06+.01*G.ext+.03*(G.dopas-1));
 const bomb=()=>({st:'cook',bomb:true,age:0,a:1,b:1,p:.01,lim:9,flip:0,drop:1,id:Math.random(),mood:'angry',hue:['#16161a','#1d1d22','#4a4a52','#17171b','#000000','#ffffff']});
 function boom(i){
   G.dopa=false;G.fever=0;G.charge=0;G.streak=0;G.bad++;G.booms++;pops=[];G.ring={i,t:clock,col:'#ff5a3c'};
@@ -258,6 +258,7 @@ function dopa(){
   banner('ドパモード！','#ff9fd0',1.5);confetti(130);G.quake=1.15;G.flash=1;buzz([80,30,80,30,80,30,200]);speak('ドパモード！');
   [0,4,7,12,16,19,24,28,31].forEach((a,k)=>{tone(523*2**(a/12),530*2**(a/12),.3,'square',.06,k*.055);tone(262*2**(a/12),262*2**(a/12),.3,'triangle',.1,k*.055)});hiss(.7,.16)}
 function feverTick(dt){
+  G.lull-=dt;
   G.quake=Math.max(0,G.quake-dt*2.2);G.flash=Math.max(0,G.flash-dt*2.6);if(G.fever<=0)return;
     G.beat-=dt;if(G.beat<=0){G.beat+=G.dopa?.105:.13;const k=G.step=((G.step??-1)+1)%16;tone(262*2**([0,7,12,16,12,7,12,19,5,12,17,21,17,12,17,24][k]/12),262*2**([0,7,12,16,12,7,12,19,5,12,17,21,17,12,17,24][k]/12),.1,'square',.028);if(k%4===0)tone(120,45,.12,'sine',.2)}
   G.fever-=dt;if(G.fever<=0){G.fever=0;if(G.dopa){G.dopa=false;G.charge=0;G.slots.forEach((s,j)=>{if(s?.bomb){G.slots[j]=null;label(j)}else if(s?.mood){s.mood='';s.p=Math.min(s.p,.8)}}); // 残った餅は、あわてず取れるところまで戻す
@@ -293,7 +294,7 @@ function step(dt){
     if(!s)return;
     s.flip=Math.max(0,s.flip-dt/.26);s.drop=Math.max(0,s.drop-dt/.16);
     if(s.st!=='cook')return;
-    if(s.bomb){s.age+=dt;s.p=BEST*Math.min(1,s.age/.2,Math.max(.01,(FUSE+.3-s.age)/.3));if(s.age>=FUSE+.3){G.slots[i]=null;puffOf(i,6,'#5a463c');label(i)}return}
+    if(s.bomb){s.age+=dt;s.p=BEST*Math.min(1,s.age/.2,Math.max(.01,(FUSE+.3-s.age)/.3));if(s.age>=FUSE+.3){G.slots[i]=null;G.lull=R(3,5);puffOf(i,6,'#5a463c');label(i)}return}
     if(G.dopa){if((s.wait-=dt)<=0)s.p=Math.min(BEST,s.p+dt*7);return}
     const r=G.heat[i]*ramp,was=s.a,w=s.p;s.a+=BROWN*r*dt;
     if(was<DONE&&s.a>=DONE)tone(980,1000,.05,'sine',.05);
